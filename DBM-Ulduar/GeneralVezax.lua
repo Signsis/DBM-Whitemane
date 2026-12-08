@@ -1,7 +1,7 @@
 local mod	= DBM:NewMod("GeneralVezax", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision(("$Revision: 4336 $"):sub(12, -3))
+mod:SetRevision("20261202120000")
 mod:SetCreatureID(33271)
 mod:SetUsedIcons(7, 8)
 
@@ -13,7 +13,8 @@ mod:RegisterEventsInCombat(
 	"SPELL_AURA_APPLIED 62662",
 	"SPELL_AURA_REMOVED 62662",
 	"SPELL_CAST_SUCCESS 62660 63276 63364",
-	"CHAT_MSG_RAID_BOSS_EMOTE"
+	"CHAT_MSG_RAID_BOSS_EMOTE",
+	"UNIT_DIED"
 )
 
 local warnShadowCrash			= mod:NewTargetAnnounce(62660, 4)
@@ -32,14 +33,14 @@ local specWarnAnimus			= mod:NewSpecialWarningSwitch(63145, nil, nil, nil, 1, 2)
 
 local timerEnrage				= mod:NewBerserkTimer(600)
 local timerSearingFlamesCast	= mod:NewCastTimer(2, 62661)
-local timerSearingFlamesCD		= mod:NewCDTimer(6, 62661, nil, "HasInterrupt", nil, 2)
-local timerSurgeofDarkness		= mod:NewBuffActiveTimer(10, 62662, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON)
-local timerNextSurgeofDarkness	= mod:NewCDTimer(63, 62662, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON)
+local timerSearingFlamesCD		= mod:NewCDTimer(6, 62661, nil, "HasInterrupt", nil, 2, nil, nil, true)
+local timerSurgeofDarkness		= mod:NewBuffActiveTimer(10, 62662, nil, nil, nil, 5, nil, DBM_CORE_L.TANK_ICON)
+local timerNextSurgeofDarkness	= mod:NewCDTimer(63, 62662, nil, nil, nil, 5, nil, DBM_CORE_L.TANK_ICON, true)
 local timerSaroniteVapors		= mod:NewNextCountTimer(30, 63322, nil, nil, nil, 5)
-local timerShadowCrashCD		= mod:NewCDTimer(9, 62660, nil, "Ranged", nil, 3)
+local timerShadowCrashCD		= mod:NewCDTimer(8, 62660, nil, "Ranged", nil, 3, nil, nil, true)
 local timerLifeLeech			= mod:NewTargetTimer(10, 63276, nil, false, 2, 3)
-local timerLifeLeechCD			= mod:NewCDTimer(40, 63276, nil, nil, nil, 3)
-local timerHardmode				= mod:NewTimer(245, "hardmodeSpawn", nil, nil, nil, 1)
+local timerLifeLeechCD			= mod:NewCDTimer(40, 63276, nil, nil, nil, 3, nil, nil, true)
+local timerHardmode				= mod:NewTimer(188, "hardmodeSpawn", nil, nil, nil, 1)
 
 mod:AddSetIconOption("SetIconOnShadowCrash", 62660, true, false, {8})
 mod:AddSetIconOption("SetIconOnLifeLeach", 63276, true, false, {7})
@@ -47,6 +48,29 @@ mod:AddBoolOption("CrashArrow")
 
 mod.vb.interruptCount = 0
 mod.vb.vaporsCount = 0
+mod.vb.hardmodeLost = false
+
+local function maxVapors(self)
+	return self:IsHeroic() and 8 or 6
+end
+
+local function isLarge(self)
+	if self:IsFlex() then
+		return self:GetFlexSize() >= 18
+	end
+	return self:IsDifficulty("normal25", "heroic25")
+end
+
+local function searingPeriod(self)
+	if self:IsFlex() then
+		return DBM:FlexPeriod(15, 6, self:GetFlexSize())
+	end
+	return isLarge(self) and 6 or 15
+end
+
+local function correctSize(self)
+	self:CorrectFlexSizeFromHealth(33271, 6280000, 20000000)
+end
 
 function mod:ShadowCrashTarget(targetname, uId)
 	if not targetname then return end
@@ -81,16 +105,21 @@ end
 function mod:OnCombatStart(delay)
 	self.vb.interruptCount = 0
 	self.vb.vaporsCount = 0
-	timerShadowCrashCD:Start(10.3-delay)
+	self.vb.hardmodeLost = false
+	timerShadowCrashCD:Start(13-delay)
 	timerLifeLeechCD:Start(20-delay)
 	timerSaroniteVapors:Start(30-delay, 1)
 	timerEnrage:Start(-delay)
 	if self:IsHeroic() then
-		timerHardmode:Start(-delay)
+		timerHardmode:Start(248-delay)
 	else
 		timerHardmode:Start(188-delay)
 	end
 	timerNextSurgeofDarkness:Start(-delay)
+	timerSearingFlamesCD:Start(10-delay)
+	if self:IsFlex() then
+		self:Schedule(1.5, correctSize, self)
+	end
 end
 
 function mod:SPELL_CAST_START(args)
@@ -104,11 +133,7 @@ function mod:SPELL_CAST_START(args)
 		specWarnSearingFlames:Show(args.sourceName, kickCount)
 		specWarnSearingFlames:Play("kick"..kickCount.."r")
 		timerSearingFlamesCast:Start()
-		if self:IsDifficulty("normal10", "heroic10") then
-			timerSearingFlamesCD:Start(15)
-		else
-			timerSearingFlamesCD:Start()
-		end
+		timerSearingFlamesCD:Start(searingPeriod(self))
 	elseif spellId == 62662 then
 		local tanking, status = UnitDetailedThreatSituation("player", "boss1")
 		if tanking or (status == 3) then--Player is current target
@@ -116,6 +141,9 @@ function mod:SPELL_CAST_START(args)
 			specWarnSurgeDarkness:Play("defensive")
 		end
 		timerNextSurgeofDarkness:Start()
+		if timerSearingFlamesCD:GetRemaining() > 0 then
+			timerSearingFlamesCD:AddTime(10)
+		end
 	end
 end
 
@@ -165,6 +193,10 @@ function mod:SPELL_CAST_SUCCESS(args)
 	elseif args.spellId == 63364 then
 		specWarnAnimus:Show()
 		specWarnAnimus:Play("bigmob")
+		timerHardmode:Stop()
+		if not isLarge(self) then
+			timerSearingFlamesCD:Stop()
+		end
 	end
 end
 
@@ -172,8 +204,18 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(emote)
 	if emote == L.EmoteSaroniteVapors or emote:find(L.EmoteSaroniteVapors) then
 		self.vb.vaporsCount = self.vb.vaporsCount + 1
 		warnSaroniteVapor:Show(self.vb.vaporsCount)
-		if self.vb.vaporsCount < 6 then
+		if self.vb.vaporsCount < maxVapors(self) or self.vb.hardmodeLost then
 			timerSaroniteVapors:Start(nil, self.vb.vaporsCount+1)
+		elseif timerSearingFlamesCD:GetRemaining() > 0 then
+			timerSearingFlamesCD:AddTime(12)	-- the vapors gather: Searing Flames waits 12 s
 		end
+	end
+end
+
+function mod:UNIT_DIED(args)
+	local cid = self:GetCIDFromGUID(args.destGUID)
+	if (cid == 33488 or cid == 33789 or cid == 900338 or cid == 900339) and not self.vb.hardmodeLost then
+		self.vb.hardmodeLost = true
+		timerHardmode:Stop()
 	end
 end

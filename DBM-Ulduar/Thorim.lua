@@ -1,7 +1,7 @@
 local mod	= DBM:NewMod("Thorim", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision(("$Revision: 4177 $"):sub(12, -3))
+mod:SetRevision("20261202120000")
 mod:SetCreatureID(32865)
 mod:SetUsedIcons(7)
 
@@ -9,12 +9,12 @@ mod:RegisterCombat("yell", L.YellPhase1)
 mod:RegisterKill("yell", L.YellKill)
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 62597 62605 62131 64390 62042",
+	"SPELL_CAST_START 62597 62605 62131 64390 9251105 9251166 62042 62016",
 	"SPELL_AURA_APPLIED 62042 62507 62130 62526 62527 62279",
 	"SPELL_AURA_REMOVED 62276",
 	"SPELL_AURA_APPLIED_DOSE 62279",
 	"SPELL_CAST_SUCCESS 62042 62466 62130 62604 62580",
-	"SPELL_DAMAGE 62017",
+	"SPELL_DAMAGE 62017 62466 9251111",
 	"CHAT_MSG_MONSTER_YELL"
 )
 
@@ -31,18 +31,19 @@ local specWarnUnbalancingStrike		= mod:NewSpecialWarningTaunt(62130, nil, nil, n
 
 local timerStormhammerCast			= mod:NewCastTimer(2, 62042, nil, nil, nil, 3)
 local timerStormhammerCD			= mod:NewCDTimer(16, 62042, nil, nil, nil, 3, nil, nil, true)
+local timerChargeOrbCD				= mod:NewNextTimer(16, 62016, nil, nil, nil, 3)
 
 mod:AddBoolOption("AnnounceFails", false, "announce")
 
-local enrageTimer					= mod:NewBerserkTimer(369)
+local enrageTimer					= mod:NewBerserkTimer(320)
 local timerStormhammer				= mod:NewBuffActiveTimer(16, 62042, nil, nil, nil, 3)--Cast timer? Review if i ever do this boss again.
-local timerLightningCharge	 		= mod:NewCDTimer(13, 62466, nil, nil, nil, 3)
-local timerUnbalancingStrike		= mod:NewCDTimer(20, 62130, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON)
-local timerHardmode					= mod:NewTimer(150, "TimerHardmode", 62042)
-local timerFrostNova				= mod:NewNextTimer(20, 62605)
+local timerLightningCharge	 		= mod:NewCDTimer(13, 62466, nil, nil, nil, 3, nil, nil, true)
+local timerUnbalancingStrike		= mod:NewCDTimer(15, 62130, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON, true)
+local timerHardmode					= mod:NewTimer(170, "TimerHardmode", 62042)
+local timerFrostNova				= mod:NewNextTimer(20, 62605, nil, nil, nil, nil, nil, nil, true)
 local timerFrostNovaCast			= mod:NewCastTimer(2.5, 62605)
-local timerChainLightning			= mod:NewNextTimer(15, 64390)
-local timerFBVolley					= mod:NewCDTimer(13, 62604)
+local timerChainLightning			= mod:NewNextTimer(15, 64390, nil, nil, nil, nil, nil, nil, true)
+local timerFBVolley					= mod:NewCDTimer(13, 62604, nil, nil, nil, nil, nil, nil, true)
 
 mod:AddRangeFrameOption("8")
 mod:AddSetIconOption("SetIconOnRunic", 62527, false, false, {7})
@@ -51,9 +52,10 @@ local lastcharge = {}
 
 function mod:OnCombatStart(delay)
 	self:SetStage(1)
-	enrageTimer:Start()
-	timerHardmode:Start()
-	timerStormhammerCD:Start(28)
+	enrageTimer:Start(-delay)
+	timerHardmode:Start(-delay)
+	timerStormhammerCD:Start(28-delay)
+	timerChargeOrbCD:Start(34-delay)
 	if self.Options.RangeFrame then
 		DBM.RangeCheck:Show(8)
 	end
@@ -88,10 +90,12 @@ function mod:SPELL_CAST_START(args)
 	if spellId == 62042 then
 		timerStormhammerCast:Start()
 		timerStormhammerCD:Start()
+	elseif spellId == 62016 then
+		timerChargeOrbCD:Start()
 	elseif args:IsSpellID(62597, 62605) then		-- Frost Nova by Sif
 		timerFrostNovaCast:Start()
 		timerFrostNova:Start()
-	elseif args:IsSpellID(62131, 64390) then	-- Chain Lightning by Thorim
+	elseif args:IsSpellID(62131, 64390, 9251105, 9251166) then	-- Chain Lightning by Thorim
 		timerChainLightning:Start()
 	end
 end
@@ -103,8 +107,8 @@ function mod:SPELL_AURA_APPLIED(args)
 	elseif spellId == 62507 then				-- Touch of Dominion
 		timerHardmode:Start(150)
 	elseif spellId == 62279 then	-- Lightning Charge
-		warnLightningCharge:Schedule(10)
-		timerLightningCharge:Start(10)
+		warnLightningCharge:Schedule(15)
+		timerLightningCharge:Start(15)
 	elseif spellId == 62130 then				-- Unbalancing Strike
 		if args:IsPlayer() then
 			specWarnUnbalancingStrikeSelf:Show()
@@ -132,8 +136,15 @@ mod.SPELL_AURA_APPLIED_DOSE = mod.SPELL_AURA_APPLIED
 function mod:SPELL_AURA_REMOVED(args)
 	local spellId = args.spellId
 	if spellId == 62276 then 					-- Lightning Charge
-		warnLightningCharge:Schedule(13)
-		timerLightningCharge:Start(13)
+		warnLightningCharge:Schedule(17.5)
+		timerLightningCharge:Start(17.5)
+		timerUnbalancingStrike:Start(8)
+		timerChainLightning:Start(13)
+		timerStormhammerCD:Stop()
+		timerChargeOrbCD:Stop()
+		timerHardmode:Stop()
+		enrageTimer:Stop()
+		enrageTimer:Start(300)
 	end
 end
 
@@ -156,7 +167,7 @@ function mod:SPELL_DAMAGE(_, _, _, _, destName, destFlags, spellId)
 			specWarnLightningShock:Show()
 			specWarnLightningShock:Play("runaway")
 		end
-	elseif self.Options.AnnounceFails and spellId == 62466 and DBM:GetRaidRank() >= 1 and DBM:GetRaidUnitId(destName) ~= "none" and destName then
+	elseif self.Options.AnnounceFails and (spellId == 62466 or spellId == 9251111) and DBM:GetRaidRank() >= 1 and DBM:GetRaidUnitId(destName) ~= "none" and destName then
 		lastcharge[destName] = (lastcharge[destName] or 0) + 1
 		SendChatMessage(L.ChargeOn:format(destName), "RAID")
 	end
@@ -165,6 +176,12 @@ end
 function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if msg == L.YellPhase2 or msg:find(L.YellPhase2) then		-- Bossfight (tank and spank)
 		self:SendSync("Phase2")
+	elseif msg == L.YellHardModeActive then
+		timerHardmode:Stop()
+		timerFrostNova:Start(3.5)
+		timerFBVolley:Start(11)
+	elseif msg == L.YellHardModeFailed then
+		timerHardmode:Stop()
 	-- elseif msg == L.YellKill or msg:find(L.YellKill) then
 	-- 	enrageTimer:Stop()
 	end
@@ -176,8 +193,10 @@ function mod:OnSync(event, arg)
 		warnPhase2:Show()
 		enrageTimer:Stop()
 		timerHardmode:Stop()
-		enrageTimer:Start(300)
-		timerUnbalancingStrike:Start(8)
+		enrageTimer:Start(302)
+		timerUnbalancingStrike:Start(10)
+		timerChainLightning:Start(15)
 		timerStormhammerCD:Stop()
+		timerChargeOrbCD:Stop()
 	end
 end

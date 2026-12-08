@@ -1,18 +1,21 @@
 local mod	= DBM:NewMod("YoggSaron", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision(("$Revision: 4338 $"):sub(12, -3))
+mod:SetRevision("20261202120100")
 mod:SetCreatureID(33288)
 mod:RegisterCombat("yell", L.YellPull)
 mod:SetUsedIcons(8, 7, 6, 5, 4, 2, 1)
 
+-- Tentacle summons and the Death Ray warning are hidden from the combat log: waves are read from the
+-- first cast of each new tentacle, the first Squeeze of a wave and the first Death Ray tick of a wave.
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 64059 64189 63138 63830 63881",
-	"SPELL_CAST_SUCCESS 64144 64465 64167 64163",
+	"SPELL_CAST_START 64059 64189 63138 63830 63881 64145 9251155 64156 64153 64152 64157",
+	"SPELL_CAST_SUCCESS 64465 64167 64163 63884",
 	"SPELL_SUMMON 62979",
-	"SPELL_AURA_APPLIED 63802 63830 63881 64126 64125 63138 63894 64167 64163 64465",
+	"SPELL_AURA_APPLIED 63802 63830 63881 64126 64125 63138 63894 64167 64163 64465 63042",
 	"SPELL_AURA_REMOVED 63802 63894 64167 64163 63830 63138 63881 64465",
 	"SPELL_AURA_REMOVED_DOSE 63050",
+	"CHAT_MSG_RAID_BOSS_EMOTE",
 	"UNIT_HEALTH"
 )
 
@@ -28,6 +31,7 @@ local warnSanity 					= mod:NewAnnounce("WarningSanity", 3, 63050)
 local warnBrainLink 				= mod:NewTargetAnnounce(63802, 3)
 local warnBrainPortalSoon			= mod:NewAnnounce("WarnBrainPortalSoon", 2, 57687)
 local warnEmpowerSoon				= mod:NewSoonAnnounce(64486, 4)
+local warnDominateMind			= mod:NewTargetAnnounce(63042, 4)
 
 local specWarnGuardianLow 			= mod:NewSpecialWarning("SpecWarnGuardianLow", false)
 local specWarnBrainLink 			= mod:NewSpecialWarningYou(63802, nil, nil, nil, 1, 2)
@@ -42,16 +46,20 @@ local yellSqueeze					= mod:NewYell(64125)
 
 local enrageTimer					= mod:NewBerserkTimer(900)
 local timerFervor					= mod:NewTargetTimer(15, 63138, nil, false, 2)
-local timerMaladyCD					= mod:NewCDTimer(20, 63830, nil, nil, nil, 3)
-local timerBrainLinkCD				= mod:NewCDTimer(32, 63802, nil, nil, nil, 3)
+local timerMaladyCD					= mod:NewCDTimer(20, 63830, nil, nil, nil, 3, nil, nil, true)
+local timerBrainLinkCD				= mod:NewCDTimer(30, 63802, nil, nil, nil, 3, nil, nil, true)
 local timerBrainPortal				= mod:NewTimer(22, "NextPortal", 57687, nil, nil, 5)
 local timerLunaricGaze				= mod:NewCastTimer(4, 64163, nil, nil, nil, 2)
-local timerNextLunaricGaze			= mod:NewCDTimer(8, 64163, nil, nil, nil, 2)
-local timerEmpower					= mod:NewCDTimer(45, 64486, nil, nil, nil, 3)
+local timerNextLunaricGaze			= mod:NewCDTimer(12, 64163, nil, nil, nil, 2, nil, nil, true)
+local timerEmpower					= mod:NewCDTimer(48, 64486, nil, nil, nil, 3, nil, nil, true)
 local timerMadness 					= mod:NewCastTimer(60, 64059, nil, nil, nil, 5, nil, DBM_CORE_L.DEADLY_ICON, nil, 3)
 local timerCastDeafeningRoar		= mod:NewCastTimer(2.3, 64189, nil, nil, nil, 2)
 local timerNextDeafeningRoar		= mod:NewNextTimer(50, 64189, nil, nil, nil, 2)
 local timerAchieve					= mod:NewAchievementTimer(420, 3012)
+local timerCrusherCD				= mod:NewCDTimer(50, 64139, nil, nil, nil, 1, nil, nil, true)
+local timerConstrictorCD			= mod:NewCDTimer(15, 64132, nil, nil, nil, 1, nil, nil, true)
+local timerCorruptorCD				= mod:NewCDTimer(25, 64143, nil, nil, nil, 1, nil, nil, true)
+local timerDeathRayCD				= mod:NewCDTimer(15.5, 63884, nil, nil, nil, 2, nil, nil, true)
 
 mod:AddBoolOption("ShowSaraHealth", false)
 mod:AddBoolOption("MaladyArrow")
@@ -63,10 +71,33 @@ mod:AddInfoFrameOption(63050)
 
 local targetWarningsShown = {}
 local brainLinkTargets = {}
+local seenTentacles = {}
+local lastDeathRayTick = 0
+local p2StartTime = 0
+
+local tentacleSpells = {
+	[64145] = 33966, [9251155] = 33966,				-- Diminish Power: Crusher Tentacle
+	[64156] = 33985, [64153] = 33985, [64152] = 33985, [64157] = 33985,	-- Corruptor Tentacle
+}
+
+-- The tentacles summoned with the phase 2 start are not a wave of the repeating summons
+local function isStartWave()
+	return GetTime() - p2StartTime < 5
+end
 local SanityBuff = DBM:GetSpellInfoNew(63050)
 mod.vb.brainLinkIcon = 2
 mod.vb.beaconIcon = 8
 mod.vb.Guardians = 0
+
+local function isHeroicMode(self)
+	return self:IsHeroic()
+end
+
+local function startTentacleTimers(self, crusher, constrictor, corruptor)
+	timerCrusherCD:Start(crusher)
+	timerConstrictorCD:Start(constrictor)
+	timerCorruptorCD:Start(corruptor)
+end
 
 function mod:OnCombatStart(delay)
 	self:SetStage(1)
@@ -77,6 +108,9 @@ function mod:OnCombatStart(delay)
 	timerAchieve:Start()
 	table.wipe(targetWarningsShown)
 	table.wipe(brainLinkTargets)
+	table.wipe(seenTentacles)
+	lastDeathRayTick = 0
+	p2StartTime = 0
 	if self.Options.InfoFrame then
 		DBM.InfoFrame:SetHeader(SanityBuff)
 		DBM.InfoFrame:Show(30, "playerdebuffstacks", SanityBuff, 2)--Sorted lowest first (highest first is default of arg not given)
@@ -106,7 +140,7 @@ end
 
 local function warnBrainLinkWarning(self)
 	warnBrainLink:Show(table.concat(brainLinkTargets, "<, >"))
-	timerBrainLinkCD:Start()--VERIFY ME
+	timerBrainLinkCD:Start()
 	table.wipe(brainLinkTargets)
 	self.vb.brainLinkIcon = 2
 end
@@ -116,13 +150,13 @@ function mod:SPELL_CAST_START(args)
 	if spellId == 64059 then	-- Induce Madness
 		timerMadness:Start()
 		warnMadness:Show()
-		timerBrainPortal:Start(82)
-		warnBrainPortalSoon:Schedule(72)
-		specWarnBrainPortalSoon:Schedule(79)
+		timerBrainPortal:Start(80)
+		warnBrainPortalSoon:Schedule(70)
+		specWarnBrainPortalSoon:Schedule(77)
 		specWarnMadnessOutNow:Schedule(55)
 	elseif spellId == 64189 then		--Deafening Roar
 		timerNextDeafeningRoar:Start()
-		warnDeafeningRoarSoon:Schedule(55)
+		warnDeafeningRoarSoon:Schedule(45)
 		timerCastDeafeningRoar:Start()
 		specWarnDeafeningRoar:Show()
 		specWarnDeafeningRoar:Play("silencesoon")
@@ -130,18 +164,40 @@ function mod:SPELL_CAST_START(args)
 		self:BossTargetScanner(args.sourceGUID, "FervorTarget", 0.1, 12, true, nil, nil, nil, true)
 	elseif args:IsSpellID(63830, 63881) then
 		timerMaladyCD:Start()
+	elseif tentacleSpells[spellId] then
+		local guid = args.sourceGUID
+		if not guid or seenTentacles[guid] then return end
+		seenTentacles[guid] = true
+		local cid = self:GetCIDFromGUID(guid)
+		if cid ~= tentacleSpells[spellId] then return end
+		if cid == 33966 then
+			warnCrusherTentacleSpawned:Show()
+			if not isStartWave() and self:AntiSpam(5, 4) then
+				timerCrusherCD:Start(isHeroicMode(self) and 50 or 60)
+			end
+		elseif not isStartWave() and self:AntiSpam(5, 6) then
+			timerCorruptorCD:Start(isHeroicMode(self) and 25 or 40)
+		end
 	end
 end
 
 function mod:SPELL_CAST_SUCCESS(args)
 	local spellId = args.spellId
-	if spellId == 64144 and self:GetUnitCreatureId(args.sourceGUID) == 33966 then
-		warnCrusherTentacleSpawned:Show()
-	elseif spellId == 64465 then -- Shadow Beacon
+	if spellId == 64465 then -- Shadow Beacon
 		timerEmpower:Start()
-		warnEmpowerSoon:Schedule(40)
+		warnEmpowerSoon:Cancel()
+		warnEmpowerSoon:Schedule(43)
 	elseif args:IsSpellID(64167, 64163) and self:AntiSpam(3, 3) then	-- Lunatic Gaze
 		timerLunaricGaze:Start()
+		if spellId == 64163 then
+			timerNextLunaricGaze:Start()
+		end
+	elseif spellId == 63884 then	-- Death Ray ticks start 4.5 s after the orbs appear; a wave every 20 s
+		local now = GetTime()
+		if now - lastDeathRayTick > 2 and self.vb.phase == 2 then
+			timerDeathRayCD:Start(15.5)
+		end
+		lastDeathRayTick = now
 	end
 end
 
@@ -197,6 +253,9 @@ function mod:SPELL_AURA_APPLIED(args)
 			end
 		end
 	elseif args:IsSpellID(64126, 64125) then	-- Squeeze
+		if self.vb.phase == 2 and not isStartWave() and self:AntiSpam(8, 5) then
+			timerConstrictorCD:Start(isHeroicMode(self) and 15 or 20)
+		end
 		warnSqueeze:Show(args.destName)
 		if args:IsPlayer() then
 			yellSqueeze:Yell()
@@ -213,11 +272,13 @@ function mod:SPELL_AURA_APPLIED(args)
 		end
 	elseif spellId == 63894 and self.vb.phase < 2 then	-- Shadowy Barrier of Yogg-Saron (this is happens when p2 starts)
 		self:SetStage(2)
-		timerMaladyCD:Start(8)--VERIFY ME
-		timerBrainLinkCD:Start(3)--VERIFY ME
-		timerBrainPortal:Start(61)
-		warnBrainPortalSoon:Schedule(51)
-		specWarnBrainPortalSoon:Schedule(58)
+		p2StartTime = GetTime()
+		timerMaladyCD:Start(7.5)
+		timerDeathRayCD:Start(15.5)
+		startTentacleTimers(self, 50.5, 15.5, 30.5)
+		timerBrainPortal:Start(60.5)
+		warnBrainPortalSoon:Schedule(50.5)
+		specWarnBrainPortalSoon:Schedule(57.5)
 		warnP2:Show()
 		if self.Options.ShowSaraHealth then
 			DBM.BossHealth:RemoveBoss(33134)
@@ -225,6 +286,8 @@ function mod:SPELL_AURA_APPLIED(args)
 				DBM.BossHealth:Hide()
 			end
 		end
+	elseif spellId == 63042 then	-- Dominate Mind (Heroic)
+		warnDominateMind:Show(args.destName)
 	elseif args:IsSpellID(64167, 64163) then	-- Lunatic Gaze (reduces sanity)
 		timerLunaricGaze:Start()
 	elseif spellId == 64465 then -- Shadow Beacon
@@ -252,8 +315,6 @@ function mod:SPELL_AURA_REMOVED(args)
 		self:SetIcon(args.destName, 0)
 	elseif spellId == 63894 then		-- Shadowy Barrier removed from Yogg-Saron (start p3)
 		self:SendSync("Phase3")			-- Sync this because you don't get it in your combat log if you are in brain room.
-	elseif args:IsSpellID(64167, 64163) and self:AntiSpam(3, 2) then	-- Lunatic Gaze
-		timerNextLunaricGaze:Start()
 	elseif args:IsSpellID(63830, 63881) and self.Options.SetIconOnFearTarget then   -- Malady of the Mind (Death Coil)
 		self:SetIcon(args.destName, 0)
 	elseif spellId == 64465 then -- Shadow Beacon
@@ -291,12 +352,34 @@ function mod:OnSync(msg)
 		timerMaladyCD:Stop()
 		timerBrainLinkCD:Stop()
 		timerMadness:Stop()
-		timerEmpower:Start(52.5)
+		timerDeathRayCD:Stop()
+		timerCrusherCD:Stop()
+		timerConstrictorCD:Stop()
+		timerCorruptorCD:Stop()
+		timerEmpower:Start(47)
+		timerNextLunaricGaze:Start(7)
 		warnP3:Show()
-		warnEmpowerSoon:Schedule(47.5)
-		if self:IsDifficulty("normal25", "heroic25") then
-			timerNextDeafeningRoar:Start(50)
-			warnDeafeningRoarSoon:Schedule(25)
+		warnEmpowerSoon:Schedule(42)
+		timerNextDeafeningRoar:Start(52)
+		warnDeafeningRoarSoon:Schedule(47)
+	end
+end
+
+local function delayTimer(timer, extra)
+	if timer:GetRemaining() > 0 then
+		timer:AddTime(extra)
+	end
+end
+
+function mod:CHAT_MSG_RAID_BOSS_EMOTE(emote)
+	if emote == L.EmoteShatter or emote:find(L.EmoteShatter) then
+		local rem = timerMadness:GetRemaining()
+		if rem > 0 and self.vb.phase == 2 then
+			specWarnMadnessOutNow:Cancel()
+			delayTimer(timerMaladyCD, rem + 0.1)
+			delayTimer(timerBrainLinkCD, rem + 0.1)
+			delayTimer(timerDeathRayCD, rem + 0.1)
+			startTentacleTimers(self, rem + 1, rem + 1, rem + 1)
 		end
 	end
 end

@@ -1,17 +1,19 @@
 local mod	= DBM:NewMod("Kologarn", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20221031105808")
+mod:SetRevision("20261202141000")
 mod:SetCreatureID(32930)
 mod:SetUsedIcons(5, 6, 7, 8)
 
 mod:RegisterCombat("combat")
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_SUCCESS 64003 62166 63981",
-	"SPELL_AURA_APPLIED 64290 64292 64002 63355",
-	"SPELL_AURA_APPLIED_DOSE 64002 63355",
-	"SPELL_AURA_REMOVED 64290 64292",
+	"SPELL_CAST_START 63573 64006",
+	"SPELL_CAST_SUCCESS 63356 64003 62166 63981 63783 63982 63343 63701",
+	"SPELL_SUMMON 63343 63701",
+	"SPELL_AURA_APPLIED 64290 64292 9251161 9251162 64002 63355 9251202 9251138",
+	"SPELL_AURA_APPLIED_DOSE 64002 63355 9251202 9251138",
+	"SPELL_AURA_REMOVED 64290 64292 9251161 9251162",
 	"SPELL_DAMAGE 63783 63982",
 	"SPELL_MISSED 63783 63982",
 	"CHAT_MSG_RAID_BOSS_EMOTE",
@@ -27,7 +29,6 @@ mod:SetBossHealthInfo(
 )
 
 -- General
-local enrageTimer				= mod:NewBerserkTimer(600)
 local timerTimeForDisarmed		= mod:NewTimer(10, "achievementDisarmed")	-- 10 HC / 12 nonHC
 
 --NOTE: Two crunch armors are setup to appear in gui twice on purpose, because they are very different mechanically. One is meant to be ignored and one is meant to be tank swap
@@ -40,7 +41,8 @@ local specWarnEyebeam			= mod:NewSpecialWarningRun(63346, nil, nil, nil, 4, 2)
 local yellBeam					= mod:NewYell(63346)
 
 local timerCrunch10				= mod:NewTargetTimer(6, 63355)
-local timerNextSmash			= mod:NewCDTimer(14.4, 64003, nil, "Tank", nil, 5, nil, DBM_COMMON_L.TANK_ICON) -- 3s variance (2022/07/05 log review) - 16.7, 14.4, 14.4, 16.8, 14.4, 14.4 || 13.7, 16.8, 14.4, 14.4, 14.4 || 16.0, 14.3, 16.8, 14.4 || 16.8, 14.4, 14.4, 14.4, 16.8 || 14.1, 14.4, 16.8, 14.4
+local timerNextSmash			= mod:NewCDTimer(16, 64003, nil, "Tank", nil, 5, nil, DBM_COMMON_L.TANK_ICON, true) -- the next arm attack comes 6 s after a smash, 10 s after a grip, 12 s after a shockwave, picked at random, never the same twice in a row
+local timerNextEyebeam			= mod:NewCDTimer(25, 63346, nil, nil, nil, 3, nil, nil, true) -- 25-30 s
 
 mod:AddSetIconOption("SetIconOnEyebeamTarget", 63346, true, false, {8})
 
@@ -48,14 +50,14 @@ mod:AddSetIconOption("SetIconOnEyebeamTarget", 63346, true, false, {8})
 mod:AddTimerLine(L.Health_Right_Arm)
 local warnGrip					= mod:NewTargetNoFilterAnnounce(64292, 2)
 
-local timerNextGrip				= mod:NewNextTimer(28, 62166, nil, nil, nil, 3) -- Range is 28 to 29 seconds
+local timerNextGrip				= mod:NewCDTimer(16, 62166, nil, nil, nil, 3, nil, nil, true) -- 16 s at the earliest
 local timerRespawnRightArm		= mod:NewTimer(45, "timerRightArm", nil, nil, nil, 1)
 
 mod:AddSetIconOption("SetIconOnGripTarget", 64292, true, false, {7, 6, 5})
 
 -- Left Arm
 mod:AddTimerLine(L.Health_Left_Arm)
-local timerNextShockwave		= mod:NewNextTimer(18, 63982, nil, nil, nil, 2) -- (2022/07/05 log review || 25m Lordaeron 2022/10/30) - 25.0 || 25.0, 25.0, 25.0, 25.1
+local timerNextShockwave		= mod:NewCDTimer(18, 63982, nil, nil, nil, 2, nil, nil, true) -- 18 s at the earliest
 local timerRespawnLeftArm		= mod:NewTimer(45, "timerLeftArm", nil, nil, nil, 1)
 
 -- 5/23 00:33:48.648  SPELL_AURA_APPLIED,0x0000000000000000,nil,0x80000000,0x0480000001860FAC,"Hâzzad",0x4000512,63355,"Crunch Armor",0x1,DEBUFF
@@ -64,10 +66,42 @@ local timerRespawnLeftArm		= mod:NewTimer(45, "timerLeftArm", nil, nil, nil, 1)
 mod:GroupSpells(64292, 62166) -- Stone Grip aura and cast
 
 mod.vb.disarmActive = false
+mod.vb.leftArm = true
+mod.vb.rightArm = true
 local gripTargets = {}
 
 local function armReset(self)
 	self.vb.disarmActive = false
+end
+
+local function leftArmBack(self)
+	self.vb.leftArm = true
+end
+
+local function rightArmBack(self)
+	self.vb.rightArm = true
+end
+
+local armAttackGap = {smash = 6, grip = 10, sweep = 12}
+
+-- Starts every arm attack that can come next at the known gap, and the one just used at the soonest it can come again
+local function armAttack(self, kind)
+	local gap = armAttackGap[kind]
+	local soonest
+	local available = {smash = true, grip = self.vb.rightArm, sweep = self.vb.leftArm}
+	for other, otherGap in pairs(armAttackGap) do
+		if other ~= kind and available[other] and (not soonest or otherGap < soonest) then
+			soonest = otherGap
+		end
+	end
+	local timers = {smash = timerNextSmash, grip = timerNextGrip, sweep = timerNextShockwave}
+	for other, timer in pairs(timers) do
+		if other == kind then
+			timer:Start(gap + (soonest or gap))
+		elseif available[other] then
+			timer:Start(gap)
+		end
+	end
 end
 
 local function GripAnnounce(self)
@@ -76,22 +110,46 @@ local function GripAnnounce(self)
 end
 
 function mod:OnCombatStart(delay)
-	enrageTimer:Start(-delay)
-	timerNextSmash:Start(5-delay) -- 2s variance (2022/07/05 log review) - [5-7]
-	timerNextShockwave:Start(18-delay) -- (2022/07/05 log review || 25m Lordaeron 2022/10/30) - 19 || 18.2
-	timerNextGrip:Start(16-delay) --  (25m Lordaeron 2022/10/30) - 24.2
+	self.vb.disarmActive = false
+	self.vb.leftArm = true
+	self.vb.rightArm = true
+	table.wipe(gripTargets)
+	timerNextSmash:Start(10-delay) -- first arm attack, one of smash, grip and shockwave
+	timerNextShockwave:Start(10-delay)
+	timerNextGrip:Start(10-delay)
+	timerNextEyebeam:Start(25-delay)
 end
 
-function mod:SPELL_CAST_SUCCESS(args)
-	if args.spellId == 64003 then
-		timerNextSmash:Start()
-	elseif args.IsSpellID(62166, 63981) then -- Stone Grip
-		timerNextGrip:Start()
+local crunchDurations = {
+	[63355] = 20,
+	[64002] = 45,
+	[9251138] = 20,
+	[9251202] = 45,
+}
+
+function mod:SPELL_CAST_START(args)
+	if args:IsSpellID(63573, 64006) then -- One-Armed Overhead Smash
+		armAttack(self, "smash")
 	end
 end
 
+function mod:SPELL_CAST_SUCCESS(args)
+	if args:IsSpellID(63356, 64003) then -- Overhead Smash
+		armAttack(self, "smash")
+	elseif args:IsSpellID(62166, 63981) then -- Stone Grip
+		armAttack(self, "grip")
+	elseif args:IsSpellID(63783, 63982) then -- Shockwave
+		if self:AntiSpam(3, "sweep") then
+			armAttack(self, "sweep")
+		end
+	elseif args:IsSpellID(63343, 63701) and self:AntiSpam(5, "eyebeam") then -- Focused Eyebeam summons
+		timerNextEyebeam:Start()
+	end
+end
+mod.SPELL_SUMMON = mod.SPELL_CAST_SUCCESS
+
 function mod:SPELL_AURA_APPLIED(args)
-	if args:IsSpellID(64290, 64292) then
+	if args:IsSpellID(64290, 64292, 9251161, 9251162) then
 		if self.Options.SetIconOnGripTarget then
 			self:SetIcon(args.destName, 8 - #gripTargets, 10)
 		end
@@ -102,7 +160,7 @@ function mod:SPELL_AURA_APPLIED(args)
 		else
 			self:Schedule(0.3, GripAnnounce, self)
 		end
-	elseif args:IsSpellID(64002, 63355) then	-- Crunch Armor
+	elseif args:IsSpellID(64002, 63355, 9251202, 9251138) then	-- Crunch Armor
 		local amount = args.amount or 1
 		if amount >= 2 then
 			if args:IsPlayer() then
@@ -114,15 +172,13 @@ function mod:SPELL_AURA_APPLIED(args)
 		else
 			warnCrunchArmor:Show(args.destName, amount)
 		end
-		if self:IsDifficulty("normal10", "heroic10") then
-			timerCrunch10:Start(args.destName)  -- We track duration timer only in 10-man since it's only 6sec and tanks don't switch.
-		end
+		timerCrunch10:Start(crunchDurations[args.spellId] or 20, args.destName)
 	end
 end
 mod.SPELL_AURA_APPLIED_DOSE = mod.SPELL_AURA_APPLIED
 
 function mod:SPELL_AURA_REMOVED(args)
-	if args:IsSpellID(64290, 64292) then
+	if args:IsSpellID(64290, 64292, 9251161, 9251162) then
 		self:SetIcon(args.destName, 0)
 	end
 end
@@ -131,6 +187,12 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if msg == L.Yell_Trigger_arm_right or msg:find(L.Yell_Trigger_arm_right) then 		-- right arm
 		timerRespawnRightArm:Start()
 		timerNextGrip:Cancel()
+		self.vb.rightArm = false
+		self:Unschedule(rightArmBack)
+		self:Schedule(45, rightArmBack, self)
+		if not self.vb.leftArm then
+			timerNextSmash:Cancel()
+		end
 		if not self.vb.disarmActive then
 			self.vb.disarmActive = true
 			if self:IsDifficulty("normal10", "heroic10") then
@@ -143,6 +205,13 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 		end
 	elseif msg == L.Yell_Trigger_arm_left or msg:find(L.Yell_Trigger_arm_left) then		-- left arm
 		timerRespawnLeftArm:Start()
+		timerNextShockwave:Cancel()
+		self.vb.leftArm = false
+		self:Unschedule(leftArmBack)
+		self:Schedule(45, leftArmBack, self)
+		if not self.vb.rightArm then
+			timerNextSmash:Cancel()
+		end
 		if not self.vb.disarmActive then
 			self.vb.disarmActive = true
 			if self:IsDifficulty("normal10", "heroic10") then
@@ -157,7 +226,10 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 end
 
 function mod:CHAT_MSG_RAID_BOSS_WHISPER(msg, _, _, _, target)
-	if msg == L.FocusedEyebeam or msg:find(FocusedEyebeam) then
+	if msg == L.FocusedEyebeam or msg:find(L.FocusedEyebeam) then
+		if self:AntiSpam(5, "eyebeam") then
+			timerNextEyebeam:Start()
+		end
 		specWarnEyebeam:Show()
 		specWarnEyebeam:Play("justrun")
 		specWarnEyebeam:ScheduleVoice(1, "keepmove")
@@ -165,12 +237,12 @@ function mod:CHAT_MSG_RAID_BOSS_WHISPER(msg, _, _, _, target)
 	end
 end
 
-mod.SPELL_MISSED = mod.SPELL_DAMAGE
 function mod:SPELL_DAMAGE(_, _, _, destGUID, destName, _, spellId)
-	if (spellId == 63982 or spellId == 63783) and self:AntiSpam(2, 3) then
-		timerNextShockwave:Start()
+	if (spellId == 63982 or spellId == 63783) and self:AntiSpam(3, "sweep") then
+		armAttack(self, "sweep")
 	end
 end
+mod.SPELL_MISSED = mod.SPELL_DAMAGE
 
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, spellName)
 	if spellName == GetSpellInfo(63726) then -- Pacify Self (End Combat, since there isn't a UNIT_DIED for OnMobKill to run)

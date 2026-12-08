@@ -1,14 +1,16 @@
 local mod	= DBM:NewMod("Algalon", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20220821232003")
+mod:SetRevision("20261202143000")
 mod:SetCreatureID(32871)
 mod:RegisterCombat("yell", L.YellPull)
---mod:RegisterKill("yell", L.YellKill) -- fires 24 seconds after fight ends, not accurate enough. Workaround it by using Self Stun UNIT_SPELLCAST_SUCCEEDED, which is fired when he turns friendly and fight is won.
-mod:SetWipeTime(20)
+-- Algalon never dies: at 3.5% he turns friendly and leaves the boss frame. The kill is read from that
+-- boss frame drop at low health; Supermassive Fail (17 s later) and the outro yell (30 s later) are the
+-- fallbacks, so the wipe check waits past the yell.
+mod:SetWipeTime(35)
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 64584 64443",
+	"SPELL_CAST_START 64584 64443 64487",
 	"SPELL_CAST_SUCCESS 65108 64122 64598 62301",
 	"SPELL_AURA_APPLIED 64412",
 	"SPELL_AURA_APPLIED_DOSE 64412",
@@ -17,8 +19,9 @@ mod:RegisterEventsInCombat(
 	"SPELL_MISSED 65108 64122",
 	"CHAT_MSG_RAID_BOSS_EMOTE",
 	"CHAT_MSG_MONSTER_YELL",
-	"UNIT_SPELLCAST_SUCCEEDED boss1",
-	"UNIT_HEALTH boss1"
+	"UNIT_SPELLCAST_SUCCEEDED boss1 target focus",
+	"UNIT_HEALTH boss1",
+	"INSTANCE_ENCOUNTER_ENGAGE_UNIT"
 )
 
 local warnPhase2				= mod:NewPhaseAnnounce(2, 2, nil, nil, nil, nil, nil, 2)
@@ -32,21 +35,29 @@ local specWarnPhasePunch		= mod:NewSpecialWarningStack(64412, nil, 4, nil, nil, 
 local specWarnBigBang			= mod:NewSpecialWarningSpell(64584, nil, nil, nil, 3, 2)
 local specWarnCosmicSmash		= mod:NewSpecialWarningDodge(64596, nil, nil, nil, 2, 2)
 
-local timerNextBigBang			= mod:NewNextTimer(90.0, 64584, nil, nil, nil, 2) -- REVIEW! no data for 2nd cast onwards (2022/07/05 || 25 man Lord log 2022/08/02 || 25 man FM log 2022/08/07 || 10 man FM log 2022/08/09) - 91.0 || 91.0 || 91.0; 91.1; 91.0 || 91.0; 91.0
+local timerNextBigBang			= mod:NewNextTimer(90.0, 64584, nil, nil, nil, 2) -- 90 s after the intro, then every 90.5 s
 local timerBigBangCast			= mod:NewCastTimer(8, 64584, nil, nil, nil, 2, nil, DBM_COMMON_L.DEADLY_ICON)
-local timerNextCollapsingStar	= mod:NewTimer(60, "NextCollapsingStar", "Interface\\Icons\\INV_Enchant_EssenceCosmicGreater", nil, nil, 2, DBM_COMMON_L.HEALER_ICON) -- Instead of 15s (retail), this event fired with 97s after the first emote and then 91s difference (S2 || 25 man Lord log 2022/08/02 || 25 man FM log 2022/08/07 || 10 man FM log 2022/08/09) - 91 || 97.5 || 97.5; 97.6, 91.0; 97.5; 97.5; 97.6; 97.6; 97.5; 97.5; 97.5 || 97.5, 91.0; 97.5; 97.5; 97.5; 97.5; 97.5
-local timerCDCosmicSmash		= mod:NewCDTimer(25.5, 64596, nil, nil, nil, 3) -- Log reviewed (2022/07/05 || 25 man FM log 2022/08/07) - 25.5, 25.5, 25.5, 25.5, 25.5, 25.5, 25.6, 25.5 || 25.5, 25.5, 25.6, 25.5, 25.5, 25.5
+local timerNextCollapsingStar	= mod:NewTimer(60, "NextCollapsingStar", "Interface\\Icons\\INV_Enchant_EssenceCosmicGreater", nil, nil, 2, DBM_COMMON_L.HEALER_ICON) -- first 16.5 s after the intro, then every 60 s
+local timerNextConstellations	= mod:NewTimer(50, "NextConstellations", "Interface\\Icons\\Spell_Arcane_StarFire", nil, nil, 1) -- first 50.5 s after the intro, then every 50 s
+local timerCDCosmicSmash		= mod:NewCDTimer(25.5, 64596, nil, nil, nil, 3, nil, nil, true) -- first 25 s after the intro, then every 25.5 s
 local timerCastCosmicSmash		= mod:NewCastTimer(4.5, 64596)
 local timerPhasePunch			= mod:NewTargetTimer(45, 64412, nil, "Tank", 2, 5, nil, DBM_COMMON_L.TANK_ICON)
 local timerNextPhasePunch		= mod:NewNextTimer(15.5, 64412, nil, "Tank", 2, 5, nil, DBM_COMMON_L.TANK_ICON)
-local enrageTimer				= mod:NewBerserkTimer(360) -- Not sure about this one yet
+local enrageTimer				= mod:NewBerserkTimer(360) -- Ascend to the Heavens: 360 s after the intro, 300 s on Heroic
 
 local warned_star = {}
 local stars = {}
 local stars_hp = {}
 local star_num = 1
+local lastAlgalonHP
+mod.vb.ascended = false
 mod.vb.warned_preP2 = false
 mod.vb.collapsingStartCount = 0
+
+local function ConstellationLoop(self)
+	timerNextConstellations:Start(50)
+	self:Schedule(50, ConstellationLoop, self)
+end
 
 local function PullStart(self)
 	self:SetStage(1)
@@ -54,16 +65,23 @@ local function PullStart(self)
 	warned_star = {}
 	stars_hp = {}
 	star_num = 1
+	lastAlgalonHP = nil
+	self.vb.ascended = false
 	self.vb.warned_preP2 = false
 	self.vb.collapsingStartCount = 0
-	timerNextCollapsingStar:Start(16.4)
-	timerCDCosmicSmash:Start(24.9) -- Log reviewed (2022/07/05 || 10 man FM log 2022/08/01 || 25 man Lord log 2022/08/02 || 25 man FM log 2022/08/07) - 35 || 35.0, 35.0 || 35.0 || 35.0, 35.0, 34.9, 35.0, 35.0, 35.0, 35.0, 35.0, 35.0, 35.0
+	timerNextCollapsingStar:Start(16.5)
+	timerNextPhasePunch:Start(15.5)
+	timerCDCosmicSmash:Start(25)
+	timerNextConstellations:Start(50.5)
+	self:Unschedule(ConstellationLoop)
+	self:Schedule(50.5, ConstellationLoop, self)
 	announcePreBigBang:Schedule(80)
-	timerNextBigBang:Start(90) -- Log reviewed (2022/07/05 || 2022/07/10 || 10 man FM log 2022/08/01 || 25 man Lord log 2022/08/02 || 25 man FM log 2022/08/07 || 10 man FM log 2022/08/09) - 100 || 100 || 100.0, 99.9 || 100 || 99.9, 100.0, 100.0, 100.0, 99.9, 100.0, 100.0, 100.0, 100.0 || 99.9, 100.0, 99.9, 100.0, 100.0, 99.8, 99.9, 100.0, 100.0
-	enrageTimer:Start()
+	timerNextBigBang:Start(90)
+	enrageTimer:Start(self:IsHeroic() and 300 or 360)
 end
 
 function mod:OnCombatEnd()
+	self:Unschedule(ConstellationLoop)
 	DBM.BossHealth:Clear()
 end
 
@@ -74,6 +92,8 @@ function mod:SPELL_CAST_START(args)
 		announcePreBigBang:Schedule(80.5)
 		specWarnBigBang:Show()
 		specWarnBigBang:Play("findshelter")
+	elseif args.spellId == 64487 then	-- Ascend to the Heavens: the berserk wipe
+		self.vb.ascended = true
 	end
 end
 
@@ -130,17 +150,24 @@ end
 function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if msg == L.FirstPull or msg:find(L.FirstPull) then -- Hacky workaround to the first pull since its different
 		timerNextCollapsingStar:Stop()
+		timerNextConstellations:Stop()
+		timerNextPhasePunch:Stop()
+		self:Unschedule(ConstellationLoop)
 		timerCDCosmicSmash:Stop()
-		self:Unschedule(announcePreBigBang)
+		announcePreBigBang:Cancel()
 		timerNextBigBang:Stop()
 		enrageTimer:Stop()
 		self:Schedule(8, PullStart, self)
 	elseif msg == L.YellPull or msg:find(L.YellPull) then
 		self:Schedule(8, PullStart, self)
+	elseif msg == L.YellKill then
+		DBM:EndCombat(self)
 	elseif msg == L.Phase2 or msg:find(L.Phase2) then
 		self:SetStage(2)
 		self.vb.warned_preP2 = true
 		timerNextCollapsingStar:Stop()
+		timerNextConstellations:Stop()
+		self:Unschedule(ConstellationLoop)
 		warnPhase2:Show()
 		warnPhase2:Play("ptwo")
 		DBM.BossHealth:Clear()
@@ -151,6 +178,9 @@ end
 function mod:UNIT_HEALTH(uId)
 	local cid = self:GetUnitCreatureId(uId)
 	local guid = UnitGUID(uId)
+	if cid == 32871 and UnitHealthMax(uId) > 0 then
+		lastAlgalonHP = UnitHealth(uId) / UnitHealthMax(uId)
+	end
 	if cid == 32871 and UnitHealth(uId) / UnitHealthMax(uId) <= 0.23 and not self.vb.warned_preP2 then
 		self.vb.warned_preP2 = true
 		warnPhase2Soon:Show()
@@ -160,15 +190,27 @@ function mod:UNIT_HEALTH(uId)
 	end
 end
 
+-- Supermassive Fail is sent to the client only in the outro (the pull's cast is triggered and never sent)
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, spellName)
---[[not fired on combat start - log review (2022/07/05). Default to IEEU instead.
-	if spellName == GetSpellInfo(65311) then--Supermassive Fail (fires when he becomes actually active)
-		timerNextCollapsingStar:Start(16)
-		timerCDCosmicSmash:Start(26)
-		announcePreBigBang:Schedule(80)
-		timerNextBigBang:Start(90)
-		enrageTimer:Start(360)
-	else]]if spellName == GetSpellInfo(65256) then -- Self Stun (Combat End)
+	if (spellName == GetSpellInfo(65311) or spellName == GetSpellInfo(65256)) and self:IsInCombat() then
+		DBM:EndCombat(self)
+	end
+end
+
+local function anyoneAlive()
+	for uId in DBM:GetGroupMembers() do
+		if not UnitIsDeadOrGhost(uId) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The win drops the boss frame at 3.5% (a stale reading up to 10% for a player phased out by a hole);
+-- an evade drops it too, but only after the raid died or Ascend to the Heavens.
+function mod:INSTANCE_ENCOUNTER_ENGAGE_UNIT()
+	if UnitExists("boss1") or not lastAlgalonHP or lastAlgalonHP > 0.1 or self.vb.ascended then return end
+	if anyoneAlive() then
 		DBM:EndCombat(self)
 	end
 end

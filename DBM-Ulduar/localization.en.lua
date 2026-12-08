@@ -13,20 +13,25 @@ L:SetWarningLocalization({
 	PursueWarn				= "Pursuing >%s<",
 	warnNextPursueSoon		= "Target change in 5 seconds",
 	SpecialPursueWarnYou	= "You are being pursued - Run away",
-	warnWardofLife			= "Ward of Life spawned"
+	warnWardofLife			= "Ward of Life spawned",
+	warnOverload			= "Overload Circuit %d/%d",
+	warnTowers				= "Hard mode: %d towers active (all 4 for the hard mode)"
 })
 
 L:SetOptionLocalization({
 	SpecialPursueWarnYou	= "Show special warning when you are being $spell:62374",
 	PursueWarn				= "Announce $spell:62374 targets",
 	warnNextPursueSoon		= "Show pre-warning for next $spell:62374",
-	warnWardofLife			= "Show special warning for Ward of Life spawn"
+	warnWardofLife			= "Show special warning for Ward of Life spawn",
+	warnOverload			= "Announce $spell:62399 count until Systems Shutdown",
+	warnTowers				= "Announce the number of active towers at the pull"
 })
 
 L:SetMiscLocalization({
 	RadioGateSmash	= "Quickly! Evasive action! Evasive act--",
 	YellPull		= "Hostile entities detected. Threat assessment protocol active. Primary target engaged. Time minus thirty seconds to re-evaluation.",
-	Emote			= "%%s pursues (%S+)%."
+	Emote			= "%%s pursues (%S+)%.",
+	YellThorimsHammer	= "'Thorim's Hammer' online. Acquiring target."
 })
 
 --------------------------------
@@ -61,7 +66,8 @@ L:SetTimerLocalization({
 	timerTurret2	= "Turret 2",
 	timerTurret3	= "Turret 3",
 	timerTurret4	= "Turret 4",
-	timerGrounded	= "On the ground"
+	timerGrounded	= "On the ground",
+	timerAdds		= "Dark Rune adds"
 })
 
 L:SetOptionLocalization({
@@ -71,11 +77,13 @@ L:SetOptionLocalization({
 	timerTurret2				= "Show timer for turret 2",
 	timerTurret3				= "Show timer for turret 3 (25 player)",
 	timerTurret4				= "Show timer for turret 4 (25 player)",
-	timerGrounded				= "Show timer for ground phase duration"
+	timerGrounded				= "Show timer for ground phase duration",
+	timerAdds					= "Show timer for Dark Rune adds"
 })
 
 L:SetMiscLocalization({
 	YellAir				= "Give us a moment to prepare to build the turrets.",
+	YellCommander		= "Be on the lookout! Mole machines will be surfacing soon with those nasty Iron dwarves aboard!",
 	YellAir2			= "Fires out! Let's rebuild those turrets!",
 	YellGround			= "Move quickly! She won't remain grounded for long!",
 	EmotePhase2			= "%s is grounded permanently!"
@@ -133,11 +141,13 @@ L:SetWarningLocalization({
 })
 
 L:SetTimerLocalization({
-	NextCollapsingStar		= "Next Collapsing Star"
+	NextCollapsingStar		= "Next Collapsing Star",
+	NextConstellations		= "Next Living Constellations"
 })
 
 L:SetOptionLocalization({
 	NextCollapsingStar		= "Show timer for next Collapsing Star",
+	NextConstellations		= "Show timer for next Living Constellations",
 	warnStarLow				= "Show special warning when Collapsing Star is low (at ~25%)"
 })
 
@@ -255,8 +265,8 @@ L:SetMiscLocalization({
 	YellPhase1			= "Interlopers! You mortals who dare to interfere with my sport will pay... Wait--you...",
 	YellPhase2			= "Impertinent whelps! You dare challenge me atop my pedestal! I will crush you myself!",
 	YellKill			= "Stay your arms! I yield!",
-	YellHardModeActive	= "Impossible!  Lord Thorim, I will bring your foes a frigid death!",
-	YellHardModeFailed	= "These pathetic mortals are harmless, beneath my station. Dispose of them!",
+	YellHardModeActive	= "Impossible! Lord Thorim, I will bring your foes a frigid death!",
+	YellHardModeFailed	= "This pathetic morons are harmless. Relive my station, dispose of them!",
 	ChargeOn			= "Lightning Charge: %s",
 	Charge				= "Lightning Charge fails (this try): %s"
 })
@@ -292,6 +302,7 @@ L:SetMiscLocalization({
 	YellAdds1			= "Eonar, your servant requires aid!",
 	YellAdds2			= "The swarm of the elements shall overtake you!",
 	EmoteLGift			= "begins to grow!", -- A |cFF00FFFFLifebinder's Gift|r begins to grow!
+	EmoteWave			= "Allies of Nature have appeared!",
 	TrashRespawnTimer	= "Freya trash respawn",
 	YellPullNormal		= "The Conservatory must be protected!",
 	YellPullHard		= "Elders, grant me your strength!"
@@ -313,7 +324,11 @@ L:SetOptionLocalization({
 L:SetMiscLocalization({
 	TrashRespawnTimer	= "Freya trash respawn",
 	YellBrightleafPull  = "Matron, the Conservatory has been breached!",
-	YellBrightleafKill	= "Matron, one has fallen!"
+	YellBrightleafKill	= "Matron, one has fallen!",
+	YellStonebarkPull	= "This place will serve as your graveyard.",
+	YellStonebarkKill	= "Matron, flee! They are ruthless....",
+	YellIronbranchPull	= "Mortals have no place here!",
+	YellIronbranchKill	= "Freya! They come for you."
 })
 
 ---------------
@@ -353,12 +368,13 @@ L:SetMiscLocalization({
 	MobPhase1		= "Leviathan Mk II",
 	MobPhase2		= "VX-001",
 	MobPhase3		= "Aerial Command Unit",
-	YellPull		= "We haven't much time, friends! You're going to help me test out my latest and greatest creation. Now, before you change your minds, remember, that you kind of owe it to me after the mess you made with the XT-002.",
+	YellPull		= "We haven't much time, friends! You're going to help me test out my latest and greatest creation. Now, before you change your minds, remember that you kind of owe it to me after the mess you made with the XT-002.",
+	YellPullAlt		= "We haven't much time, friends! You're going to help me test out my latest and greatest creation. Now, before you change your minds, remember, that you kind of owe it to me after the mess you made with the XT-002.",
 	YellHardPull	= "Self-destruct sequence initiated.",
 	YellPhase2		= "WONDERFUL! Positively marvelous results! Hull integrity at 98.9 percent! Barely a dent! Moving right along.",
 	YellPhase3		= "Thank you, friends! Your efforts have yielded some fantastic data! Now, where did I put-- oh, there it is!", -- ! last
-	YellPhase4		= "Preliminary testing phase complete. Now comes the true test!!",
-	YellKilled		= "It would appear that I've made a slight miscalculation. I allowed my mind to be corrupted by the fiend in the prison. overriding my primary directive. All systems seem to be functional now. Clear.",
+	YellPhase4		= "Preliminary testing phase complete. Now comes the true test!",
+	YellKilled		= "It would appear that I've made a slight miscalculation. I allowed my mind to be corrupted by the fiend in the prison, overriding my primary directive. All systems seem to be functional now. Clear.",
 	LootMsg			= "([^%s]+).*Hitem:(%d+)"
 })
 
@@ -424,5 +440,6 @@ L:SetOptionLocalization({
 
 L:SetMiscLocalization({
 	YellPull 			= "The time to strike at the head of the beast will soon be upon us! Focus your anger and hatred on his minions!",
+	EmoteShatter		= "Illusion shatters and a path to the central chamber opens!",
 	Sara 				= "Sara"
 })

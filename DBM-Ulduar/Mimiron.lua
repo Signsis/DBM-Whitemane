@@ -1,21 +1,22 @@
 local mod	= DBM:NewMod("Mimiron", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision(("$Revision: 4338 $"):sub(12, -3))
+mod:SetRevision("20261202120000")
 mod:SetCreatureID(33432)
 mod:SetUsedIcons(1, 2, 3, 4, 5, 6, 7, 8)
 
-mod:RegisterCombat("yell", L.YellPull)
+mod:RegisterCombat("yell", L.YellPull, L.YellPullAlt)
 mod:RegisterCombat("yell", L.YellHardPull)
+mod:RegisterKill("yell", L.YellKilled)
 
 mod:RegisterEvents(
 	"CHAT_MSG_MONSTER_YELL"
 )
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 63631 64529 62997 64570 64623 64383",
-	"SPELL_CAST_SUCCESS 63027 63414 65192",
-	"SPELL_AURA_APPLIED 63666 65026 64529 62997",
+	"SPELL_CAST_START 63631 64529 62997 9251129 9251173 64623 64383 9251164 63811",
+	"SPELL_CAST_SUCCESS 63027 63414 65192 63036 9251135",
+	"SPELL_AURA_APPLIED 63666 65026 64529 62997 9251129 9251173",
 	"SPELL_AURA_REMOVED 63666 65026",
 	"SPELL_SUMMON 63811",
 	"UNIT_SPELLCAST_CHANNEL_STOP boss1 boss2 boss3 boss4",
@@ -36,26 +37,26 @@ local specWarnPlasmaBlast		= mod:NewSpecialWarningDefensive(64529, nil, nil, nil
 local specWarnFrostBomb			= mod:NewSpecialWarningDodge(64623, nil, nil, nil, 1, 2)
 
 local timerEnrage 				= mod:NewBerserkTimer(600)
-local timerHardmode				= mod:NewTimer(610, "TimerHardmode", 64582)
+local timerHardmode				= mod:NewTimer(600, "TimerHardmode", 64582)
 local timerP1					= mod:NewTimer(8, "TimeToPhase1", nil, nil, nil, 6)
-local timerP1toP2				= mod:NewTimer(40, "TimeToPhase2", nil, nil, nil, 6)
+local timerP1toP2				= mod:NewTimer(39.75, "TimeToPhase2", nil, nil, nil, 6)
 local timerP2toP3				= mod:NewTimer(17, "TimeToPhase3", nil, nil, nil, 6)
 local timerP3toP4				= mod:NewTimer(27, "TimeToPhase4", nil, nil, nil, 6)
-local timerProximityMines		= mod:NewCDTimer(28, 63027, nil, nil, nil, 3)
+local timerProximityMines		= mod:NewCDTimer(30, 63027, nil, nil, nil, 3, nil, nil, true)
 local timerShockBlast			= mod:NewCastTimer(4, 63631, nil, nil, nil, 2)
-local timerRocketStrikeCD		= mod:NewCDTimer(20, 63631, nil, nil, nil, 3)--20-25
+local timerRocketStrikeCD		= mod:NewCDTimer(25, 63036, nil, nil, nil, 3)
 local timerSpinUp				= mod:NewCastTimer(4, 63414, nil, nil, nil, 3, nil, DBM_CORE_L.DEADLY_ICON)
 local timerDarkGlareCast		= mod:NewCastTimer(10, 63274, nil, nil, nil, 3, nil, DBM_CORE_L.DEADLY_ICON)
 local timerNextDarkGlare		= mod:NewNextTimer(31.5, 63414, nil, nil, nil, 3, nil, DBM_CORE_L.DEADLY_ICON)
-local timerNextShockblast		= mod:NewNextTimer(30, 63631, nil, nil, nil, 2)
-local timerPlasmaBlastCD		= mod:NewCDTimer(45, 64529, nil, "Tank|Healer", 2, 5)
+local timerNextShockblast		= mod:NewNextTimer(30, 63631, nil, nil, nil, 2, nil ,nil, true)
+local timerPlasmaBlastCD		= mod:NewCDTimer(45, 64529, nil, "Tank|Healer", 2, 5, nil, nil, true)
 local timerShell				= mod:NewBuffActiveTimer(6, 63666, nil, "Healer", 2, 5, nil, DBM_CORE_L.HEALER_ICON)
-local timerNextFlameSuppressant	= mod:NewNextTimer(75, 64570, nil, nil, nil, 3)
-local timerNextFlameSuppressantP2	= mod:NewNextTimer(10, 65192, nil, nil, nil, 3)
+local timerNextFlameSuppressant	= mod:NewNextTimer(60, 64570, nil, nil, nil, 3)
+local timerNextFlameSuppressantP2	= mod:NewCDTimer(5, 65192, nil, nil, nil, 3) -- 5-15
 local timerNextFlames			= mod:NewNextTimer(30, 64566)
-local timerNextFrostBomb		= mod:NewNextTimer(30, 64623, nil, nil, nil, 3, nil, DBM_CORE_L.HEROIC_ICON)
+local timerNextFrostBomb		= mod:NewCDTimer(30, 64623, nil, nil, nil, 3, nil, DBM_CORE_L.HEROIC_ICON, true) -- 30-35
 local timerBombExplosion		= mod:NewCastTimer(15, 65333, nil, nil, nil, 3)
-local timerBombBotSpawn			= mod:NewCDTimer(15, 63811)
+local timerBombBotSpawn			= mod:NewCDTimer(15, 63811, nil, nil, nil, nil, nil, nil, true)
 local timerSelfRepair			= mod:NewCastSourceTimer(15, 64383, nil, nil, nil, 7, nil, DBM_COMMON_L.IMPORTANT_ICON)
 
 mod:AddBoolOption("AutoChangeLootToFFA", true)
@@ -98,10 +99,11 @@ local function show_warning_for_spinup(self)
 end
 
 
-local function BombBot(self)	-- Bomb Bot
+-- Bomb Bot comes every 15 s, later while the unit is casting; a cast skipped under Magnetic Core keeps the cycle
+local function BombBotSkipped(self)
 	if self.vb.phase == 3 then
-		timerBombBotSpawn:Start()
-		self:Schedule(15, BombBot, self)
+		timerBombBotSpawn:Start(11.5)
+		self:Schedule(15, BombBotSkipped, self)
 	end
 end
 
@@ -118,7 +120,8 @@ local function NextPhase(self)
 		timerPlasmaBlastCD:Stop()
 		timerNextFlameSuppressant:Stop()
 		timerP1toP2:Start()
-		timerNextDarkGlare:Schedule(40)
+		timerNextDarkGlare:Start(69.75)
+		timerRocketStrikeCD:Start(55.75)
 		if self.Options.HealthFrame then
 			DBM.BossHealth:Clear()
 			DBM.BossHealth:AddBoss(33651, L.MobPhase2)
@@ -127,7 +130,8 @@ local function NextPhase(self)
 			DBM.RangeCheck:Hide()
 		end
 		if self.vb.hardmode then
-            timerNextFrostBomb:Start(43.3)
+            timerNextFrostBomb:Start(40.75)
+            timerNextFlameSuppressantP2:Start(46.75)
         end
 	elseif self.vb.phase == 3 then
 		if self.Options.AutoChangeLootToFFA and DBM:GetRaidRank() == 2 then
@@ -137,8 +141,8 @@ local function NextPhase(self)
 		timerNextDarkGlare:Cancel()
 		timerNextFrostBomb:Cancel()
 		timerP2toP3:Start()
-		timerBombBotSpawn:Start(34)
-		self:Schedule(34, BombBot, self)
+		timerBombBotSpawn:Start(32)
+		self:Schedule(35.5, BombBotSkipped, self)
 		if self.Options.HealthFrame then
 			DBM.BossHealth:Clear()
 			DBM.BossHealth:AddBoss(33670, L.MobPhase3)
@@ -152,11 +156,12 @@ local function NextPhase(self)
 			end
 		end
 		timerBombBotSpawn:Cancel()
-		self:Unschedule(BombBot)
-		timerP3toP4:Start()
-		timerProximityMines:Start(33)
-		timerNextShockblast:Start(57)
-		timerNextDarkGlare:Start(72)
+		self:Unschedule(BombBotSkipped)
+		timerP3toP4:Start(26.8)
+		timerProximityMines:Start(32.8)
+		timerNextShockblast:Start(56.8)
+		timerNextDarkGlare:Start(71.8)
+		timerRocketStrikeCD:Start(42.8)
 		if self.Options.HealthFrame then
 			DBM.BossHealth:Show(L.name)
 			DBM.BossHealth:AddBoss(33670, L.MobPhase3)
@@ -164,7 +169,7 @@ local function NextPhase(self)
 			DBM.BossHealth:AddBoss(33432, L.MobPhase1)
 		end
 		if self.vb.hardmode then
-            timerNextFrostBomb:Start(28)
+            timerNextFrostBomb:Start(27.8)
         end
 	end
 end
@@ -178,13 +183,15 @@ function mod:OnCombatStart(delay)
 		timerEnrage:Start(-delay)
 	end
 	timerP1:Start()
-	timerNextShockblast:Start(34.7-delay)
+	-- Plasma Blast (3 s cast, 6 s channel) holds the first Shock Blast back
+	timerNextShockblast:Start(32-delay)
+	timerProximityMines:Start(14-delay)
 	self.vb.is_spinningUp = false
 	self.vb.napalmShellIcon = 7
 	table.wipe(napalmShellTargets)
 	self:SetWipeTime(20)
 	NextPhase(self)
-	timerPlasmaBlastCD:Start(27-delay)
+	timerPlasmaBlastCD:Start(23-delay)
 	if DBM:GetRaidRank() == 2 then
 		lootmethod, _, masterlooterRaidID = GetLootMethod()
 	end
@@ -196,7 +203,7 @@ end
 function mod:OnCombatEnd()
 	timerNextShockblast:Stop()
 	timerBombBotSpawn:Cancel()
-	self:Unschedule(BombBot)
+	self:Unschedule(BombBotSkipped)
 	self:Unschedule(Flames)
 	if self.Options.HealthFrame then
 		DBM.BossHealth:Hide()
@@ -220,30 +227,33 @@ function mod:SPELL_CAST_START(args)
 		specWarnShockBlast:Play("runout")
 		timerShockBlast:Start()
 		timerNextShockblast:Start()
+		timerProximityMines:Start(10)
 		if self.Options.RangeFrame then
 			DBM.RangeCheck:SetBossRange(15, self:GetBossUnitByCreatureId(33432))
 			self:Schedule(4.5, ResetRange, self)
 		end
-	elseif args:IsSpellID(64529, 62997) then	-- Plasma Blast
+	elseif args:IsSpellID(64529, 62997, 9251129, 9251173) then	-- Plasma Blast
 		local tanking, status = UnitDetailedThreatSituation("player", "boss1")--Change boss unitID if it's not boss 1
 		if tanking or (status == 3) then
 			specWarnPlasmaBlast:Play("defensive")
 		end
 		specWarnPlasmaBlast:Show()
 		timerPlasmaBlastCD:Start()
-	elseif spellId == 64570 then	-- Flame Suppressant (phase 1)
-		timerNextFlameSuppressant:Start()
 	elseif spellId == 64623 then	-- Frost Bomb
 		specWarnFrostBomb:Show()
 		specWarnFrostBomb:Play("bombsoon")
 		timerBombExplosion:Start()
 		timerNextFrostBomb:Start()
-	elseif spellId == 64383 then -- Self Repair (phase 4)
-		if self:IsDifficulty("heroic10", "heroic25") then
+	elseif spellId == 64383 or spellId == 9251164 then -- Self Repair (phase 4)
+		if spellId == 9251164 or self:IsDifficulty("heroic10", "heroic25") then
 			timerSelfRepair:Start(10, args.sourceName)
 		else
 			timerSelfRepair:Start(args.sourceName)
 		end
+	elseif spellId == 63811 then -- Bomb Bot
+		timerBombBotSpawn:Start()
+		self:Unschedule(BombBotSkipped)
+		self:Schedule(18.5, BombBotSkipped, self)
 	end
 end
 
@@ -260,6 +270,10 @@ function mod:SPELL_CAST_SUCCESS(args)
 		lastSpinUp = GetTime()
 	elseif spellId == 65192 then	-- Flame Suppressant CD (phase 2)
 		timerNextFlameSuppressantP2:Start()
+	elseif (spellId == 63036 or spellId == 9251135) and self:AntiSpam(5, 3) then	-- Rocket Strike
+		specWarnRocketStrike:Show()
+		specWarnRocketStrike:Play("watchstep")
+		timerRocketStrikeCD:Start()
 	end
 end
 
@@ -273,7 +287,7 @@ function mod:SPELL_AURA_APPLIED(args)
 		self.vb.napalmShellIcon = self.vb.napalmShellIcon - 1
 		self:Unschedule(warnNapalmShellTargets)
 		self:Schedule(0.3, warnNapalmShellTargets, self)
-	elseif args:IsSpellID(64529, 62997) then	-- Plasma Blast
+	elseif args:IsSpellID(64529, 62997, 9251129, 9251173) then	-- Plasma Blast
 		blastWarn:Show(args.destName)
 		if self.Options.SetIconOnPlasmaBlast then
 			self:SetIcon(args.destName, 8, 6)
@@ -291,7 +305,6 @@ end
 
 function mod:SPELL_SUMMON(args)
 	if args.spellId == 63811 then -- Bomb Bot
-		timerBombBotSpawn:Start()
 		warnBombSpawn:Show()
 	end
 end
@@ -323,17 +336,21 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 		self:SetWipeTime(20)
 	elseif msg == L.YellHardPull or msg:find(L.YellHardPull) then -- register HARDMODE
 		timerEnrage:Stop()
-		timerP1:Stop()
+		timerP1:Start(13)
 		self.vb.hardmode = true
 		self:SetWipeTime(35)
-		timerHardmode:Start()
+		if self:IsDifficulty("heroic10", "heroic25") then
+			timerHardmode:Start(480)
+		else
+			timerHardmode:Start(600)
+		end
 		timerPlasmaBlastCD:Start(28)
-		timerProximityMines:Start(21)
+		timerProximityMines:Start(19)
 		timerNextFlames:Start(7)
-		timerNextFlameSuppressant:Start()
+		timerNextFlameSuppressant:Start(73)
 		self:Schedule(7, Flames, self)
 		warnFlamesSoon:Schedule(2)
-		timerNextShockblast:Start(39.1)
+		timerNextShockblast:Start(37)
 	elseif msg == L.YellKilled or msg:find(L.YellKilled) then -- register kill
 		timerEnrage:Stop()
 		timerHardmode:Stop()
@@ -348,7 +365,7 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 end
 
 function mod:UNIT_SPELLCAST_SUCCEEDED(uId, spellName)
-	if spellName == GetSpellInfo(64402) or spellName == GetSpellInfo(65034) then--P2, P4 Rocket Strike
+	if (spellName == GetSpellInfo(64402) or spellName == GetSpellInfo(65034)) and self:AntiSpam(5, 3) then--P2, P4 Rocket Strike
 		specWarnRocketStrike:Show()
 		specWarnRocketStrike:Play("watchstep")
 		timerRocketStrikeCD:Start()

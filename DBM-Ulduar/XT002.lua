@@ -1,18 +1,18 @@
 local mod	= DBM:NewMod("XT002", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20221010223308")
+mod:SetRevision("20261202100100")
 mod:SetCreatureID(33293)
 mod:SetUsedIcons(1, 2)
 
 mod:RegisterCombat("combat")
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 62776",
-	"SPELL_AURA_APPLIED 62775 63018 65121 63024 64234 63849",
-	"SPELL_AURA_REMOVED 63018 65121 63024 64234 63849",
-	"SPELL_DAMAGE 64208 64206",
-	"SPELL_MISSED 64208 64206"
+	"SPELL_CAST_START 62776 9251120",
+	"SPELL_AURA_APPLIED 62775 63018 65121 63024 64234 9251133 9251160 63849 65737 64193 9251157 9251203",
+	"SPELL_AURA_REMOVED 63018 65121 63024 64234 9251133 9251160 63849",
+	"SPELL_DAMAGE 46264 64208 64206",
+	"SPELL_MISSED 46264 64208 64206"
 )
 
 -- General
@@ -20,6 +20,7 @@ local enrageTimer					= mod:NewBerserkTimer(600)
 local timerAchieve					= mod:NewAchievementTimer(205, 2937)
 
 mod:AddRangeFrameOption(12, nil, true)
+mod:AddBoolOption("YellGravityBombCountdown", true, "announce")
 
 -- Stage One
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(1))
@@ -34,7 +35,10 @@ local yellGravityBomb				= mod:NewYell(64234)
 
 local timerTympanicTantrumCast		= mod:NewCastTimer(2, 62776)
 local timerTympanicTantrum			= mod:NewBuffActiveTimer(7, 62776, nil, nil, nil, 5, nil, DBM_COMMON_L.HEALER_ICON)
-local timerTympanicTantrumCD		= mod:NewCDTimer(60, 62776, nil, nil, nil, 2, nil, DBM_COMMON_L.HEALER_ICON, nil, 3) -- S3 FM Log review 2022/07/17 - " Tympanic Tantrum-62776-npc:33293 = pull:60.0/Stage 1/60.0, Stage 2/6.6, Stage 1/29.0, 35.9/64.9/71.5, 60.0, 60.0, 60.0, 60.1, 60.0", -- [1]
+local timerTympanicTantrumCD		= mod:NewCDTimer(60, 62776, nil, nil, nil, 2, nil, DBM_COMMON_L.HEALER_ICON, true, 3)
+
+local timerGravityBombCD			= mod:NewCDTimer(10, 64234, nil, nil, nil, 3, nil, nil, true)
+local timerLightBombCD				= mod:NewCDTimer(10, 65121, nil, nil, nil, 3, nil, nil, true)
 
 local timerLightBomb				= mod:NewTargetTimer(9, 65121, nil, nil, nil, 3)
 local timerGravityBomb				= mod:NewTargetTimer(9, 64234, nil, nil, nil, 3)
@@ -48,13 +52,24 @@ local timerHeart					= mod:NewCastTimer(30, 63849, nil, nil, nil, 6, nil, DBM_CO
 
 -- Hard Mode
 mod:AddTimerLine(DBM_COMMON_L.HEROIC_ICON..DBM_CORE_L.HARD_MODE)
+local warnHardMode					= mod:NewSpellAnnounce(64193, 3)
+local specWarnLifeSpark				= mod:NewSpecialWarningSwitch(64210, "Dps", nil, nil, 1, 2)
 local specWarnConsumption			= mod:NewSpecialWarningGTFO(64206, nil, nil, nil, 1, 8)--Hard mode void zone dropped by Gravity Bomb
+
+mod.vb.hardMode = false
+
+-- 25-player Heroic runs the bombs twice as fast, every other mode alternates them 10s apart
+local function bombGap(self)
+	return self:IsDifficulty("heroic25") and 5 or 10
+end
 
 function mod:OnCombatStart(delay)
 	self:SetStage(1)
+	self.vb.hardMode = false
 	enrageTimer:Start(-delay)
 	timerAchieve:Start()
 	timerTympanicTantrumCD:Start(60-delay)
+	timerGravityBombCD:Start(bombGap(self)-delay) -- first bomb 10-15s (5-10s in 25-player Heroic)
 	if self.Options.RangeFrame then
 		DBM.RangeCheck:Show(12)
 	end
@@ -67,12 +82,24 @@ function mod:OnCombatEnd()
 end
 
 function mod:SPELL_CAST_START(args)
-	if args.spellId == 62776 then					-- Tympanic Tantrum (aoe damage + daze)
+	if args:IsSpellID(62776, 9251120) then					-- Tympanic Tantrum (aoe damage + daze)
 		specWarnTympanicTantrum:Show()
 		specWarnTympanicTantrum:Play("aesoon")
 		timerTympanicTantrumCast:Start()
 		timerTympanicTantrumCD:Start()
+		if not self:IsHeroic() then
+			-- outside Heroic no bomb comes during the 2s cast and 8s channel
+			for _, timer in ipairs({timerGravityBombCD, timerLightBombCD}) do
+				if timer:IsStarted() and timer:GetRemaining() < 10 then
+					timer:Start(10)
+				end
+			end
+		end
 	end
+end
+
+function mod:YellGravity(msg)
+	SendChatMessage(msg, "SAY")
 end
 
 function mod:SPELL_AURA_APPLIED(args)
@@ -84,6 +111,8 @@ function mod:SPELL_AURA_APPLIED(args)
 			timerTympanicTantrum:Start()
 		end
 	elseif args:IsSpellID(63018, 65121) then	-- Light Bomb
+		timerLightBombCD:Stop()
+		timerGravityBombCD:Start(bombGap(self))
 		if args:IsPlayer() then
 			specWarnLightBomb:Show()
 			specWarnLightBomb:Play("runout")
@@ -94,11 +123,24 @@ function mod:SPELL_AURA_APPLIED(args)
 		end
 		warnLightBomb:Show(args.destName)
 		timerLightBomb:Start(args.destName)
-	elseif args:IsSpellID(63024, 64234) then		-- Gravity Bomb
+	elseif args:IsSpellID(63024, 64234, 9251133, 9251160) then		-- Gravity Bomb
+		timerGravityBombCD:Stop()
+		timerLightBombCD:Start(bombGap(self))
 		if args:IsPlayer() then
 			specWarnGravityBomb:Show()
 			specWarnGravityBomb:Play("runout")
 			yellGravityBomb:Yell()
+			if self.Options.YellGravityBombCountdown then
+				self:UnscheduleMethod("YellGravity")
+
+				self:ScheduleMethod(3, "YellGravity", "6")
+				self:ScheduleMethod(4, "YellGravity", "5")
+				self:ScheduleMethod(5, "YellGravity", "4")
+				self:ScheduleMethod(6, "YellGravity", "3")
+				self:ScheduleMethod(7, "YellGravity", "2")
+				self:ScheduleMethod(8, "YellGravity", "1")
+				self:ScheduleMethod(9, "YellGravity", "Clear")
+			end
 		end
 		if self.Options.SetIconOnGravityBombTarget then
 			self:SetIcon(args.destName, 2)
@@ -109,7 +151,12 @@ function mod:SPELL_AURA_APPLIED(args)
 		self:SetStage(2)
 		timerTympanicTantrumCD:Stop()
 		timerTympanicTantrum:Stop()
+		timerGravityBombCD:Stop()
+		timerLightBombCD:Stop()
 		timerHeart:Start()
+	elseif args:IsSpellID(65737, 64193, 9251157, 9251203) then	-- Heartbreak (hard mode)
+		self.vb.hardMode = true
+		warnHardMode:Show()
 	end
 end
 
@@ -118,19 +165,28 @@ function mod:SPELL_AURA_REMOVED(args)
 		if self.Options.SetIconOnLightBombTarget then
 			self:SetIcon(args.destName, 0)
 		end
-	elseif args:IsSpellID(63024, 64234) then	-- Gravity Bomb
+		if self.vb.hardMode then
+			specWarnLifeSpark:Show()
+			specWarnLifeSpark:Play("killmob")
+		end
+	elseif args:IsSpellID(63024, 64234, 9251133, 9251160) then	-- Gravity Bomb
 		if self.Options.SetIconOnGravityBombTarget then
 			self:SetIcon(args.destName, 0)
 		end
+		if args:IsPlayer() and self.Options.YellGravityBombCountdown then
+            self:UnscheduleMethod("YellGravity")
+            SendChatMessage("Clear", "SAY")
+        end
 	elseif args.spellId == 63849 then	-- Exposed Heart
 		self:SetStage(1)
 		timerHeart:Stop()
-		timerTympanicTantrumCD:Start(64) -- REVIEW! Variance? (S3 FM Log review 2022/07/17 || 25m Lordearon 2022/10/10) -- 35.9 || 35.6
+		timerTympanicTantrumCD:Start(64) -- heart closes (+4s), then tantrum 60s
+		timerGravityBombCD:Start(4 + bombGap(self)) -- 10-15s after the 4s wake-up (5-10s in 25-player Heroic)
 	end
 end
 
 function mod:SPELL_DAMAGE(_, _, _, destGUID, _, _, spellId)
-	if (spellId == 64208 or spellId == 64206) and destGUID == UnitGUID("player") and self:AntiSpam() then
+	if (spellId == 46264 or spellId == 64208 or spellId == 64206) and destGUID == UnitGUID("player") and self:AntiSpam() then
 		specWarnConsumption:Show()
 		specWarnConsumption:Play("watchfeet")
 	end

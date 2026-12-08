@@ -82,9 +82,9 @@ local function currentFullDate()
 end
 
 DBM = {
-	Revision = parseCurseDate("20250925110830"),
-	DisplayVersion = "11.6.0", -- the string that is shown as version
-	ReleaseRevision = releaseDate(2025, 09, 25) -- the date of the latest stable version that is available, optionally pass hours, minutes, and seconds for multiple releases in one day
+	Revision = parseCurseDate("20261202180000"),
+	DisplayVersion = "11.9.2", -- the string that is shown as version
+	ReleaseRevision = releaseDate(2026, 12, 2) -- the date of the latest stable version that is available, optionally pass hours, minutes, and seconds for multiple releases in one day
 }
 
 local fakeBWVersion = 7558
@@ -1494,6 +1494,7 @@ do
 			tsort(self.AddOns, function(v1, v2) return v1.sort < v2.sort end)
 			self:RegisterEvents(
 				"COMBAT_LOG_EVENT_UNFILTERED",
+				"CHAT_MSG_SYSTEM",
 				"ZONE_CHANGED_NEW_AREA",
 				"ZONE_CHANGED_INDOORS",
 				"ZONE_CHANGED",
@@ -2511,6 +2512,8 @@ function DBM:LoadModOptions(modId, inCombat, first, profileName, profileID)
 			stats.heroic25Pulls = stats.heroic25Pulls or 0
 			stats.timewalkerKills = stats.timewalkerKills or 0
 			stats.timewalkerPulls = stats.timewalkerPulls or 0
+			stats.flexKills = stats.flexKills or 0 -- Rebuffed flex: EndCombat does totalPulls - totalKills on a wipe
+			stats.flexPulls = stats.flexPulls or 0
 			mod.stats = stats
 			--run OnInitialize function
 			if mod.OnInitialize then mod:OnInitialize(mod) end
@@ -2812,6 +2815,8 @@ function DBM:ClearAllStats(modId)
 		defaultStats.heroic25Pulls = 0
 		defaultStats.timewalkerKills = 0
 		defaultStats.timewalkerPulls = 0
+		defaultStats.flexKills = 0
+		defaultStats.flexPulls = 0
 		mod.stats = {}
 		mod.stats = defaultStats
 		_G[savedStatsName][id] = {}
@@ -3184,6 +3189,9 @@ do
 	end
 
 	function DBM:ZONE_CHANGED_NEW_AREA()
+		if not self:IsFlexInstance() then
+			self.FlexSizeAnnounced = nil
+		end
 		SetMapToCurrentZone()
 		timerRequestInProgress = false
 		self:Debug("ZONE_CHANGED_NEW_AREA fired on zoneID: " .. GetCurrentMapAreaID())
@@ -4869,6 +4877,9 @@ do
 		["normal40"] = "normal",
 		["heroic10"] = "heroic",
 		["heroic25"] = "heroic25",
+		--Rebuffed
+		["flex"] = "flex",
+		["unknown"] = "normal", -- GetCurrentInstanceDifficulty fallback: keeps the stats lookups below from concatenating nil
 	}
 
 	function DBM:StartCombat(mod, delay, event, synced, syncedStartHp, syncedEvent)
@@ -4884,6 +4895,9 @@ do
 			end
 			if self.Options.RecordOnlyBosses then
 				self:StartLogging(0)
+			end
+			if #inCombat == 0 then
+				self.FlexSizeAtPull = self:IsFlexInstance() and self:GetFlexGroupSize(true) or nil
 			end
 			savedDifficulty, difficultyText, difficultyIndex, LastGroupSize = self:GetCurrentInstanceDifficulty()
 			encounterDifficulty, encounterDifficultyText, encounterDifficultyIndex = savedDifficulty, difficultyText, difficultyIndex
@@ -5357,6 +5371,7 @@ do
 			if mod.OnLeavingCombat then delayedFunction = mod.OnLeavingCombat end
 			self.BossHealth:Hide()
 			if #inCombat == 0 then--prevent error if you pulled multiple boss. (Earth, Wind and Fire)
+				self.FlexSizeAtPull = nil
 				private.statusGuildDisabled, private.statusWhisperDisabled, private.raidIconsDisabled, private.chatBubblesDisabled = false, false, false, false
 				if self.Options.RecordOnlyBosses then
 					self:Schedule(10, self.StopLogging, self)--small delay to catch kill/died combatlog events
@@ -5729,6 +5744,38 @@ function DBM:GetCurrentInstanceDifficulty()
 	if instanceType == "none" then
 		return difficulty == 1 and "worldboss", L.RAID_INFO_WORLD_BOSS.." - ", 0, maxPlayers
 	elseif instanceType == "raid" then
+		-- Rebuffed: flexible Naxxramas Normal. The server runs instance difficulty 5 (index 6, "10-30 Players", maxPlayers 30)
+		-- on the 25-player Normal template and scales it to the number of players at the pull. Index 6 is not a 3.3.5 index, so it is
+		-- checked before the dynamic branch (Naxxramas has the dynamic flag in Map.dbc). Group size is the flex N, not 30.
+		if difficulty == 6 or (difficulty and difficulty > 4 and maxPlayers == 30) then
+			return "flex", (difficultyName or "10-30 Players").." - ", 14, self:GetFlexGroupSize()
+		end
+		if self:IsUlduarFlexInstance() then
+			return "flex", "10-30 Players - ", 14, self:GetFlexGroupSize()
+		end
+		-- Rebuffed: Heroic Naxxramas, Obsidian Sanctum and Eye of Eternity (Core AscendedMode.AllowedMapIDs) are sent to the client
+		-- as the Normal of their size with no dynamic flag, but the raid difficulty the server sets on entry is the real one (3/4).
+		-- Only on those three maps: in a raid group GetRaidDifficulty() is the group's setting (SMSG_GROUP_LIST), not the instance's,
+		-- so a group left on Heroic would otherwise read VoA/Onyxia Normal as Heroic. Map id from the Rebuffed client extension
+		-- (533/615/616), else DBM's area id (536 Naxxramas, 532 Obsidian Sanctum, 528 Eye of Eternity, as in the addons' tocs).
+		local rebuffedMapOk, rebuffedMapID = false, nil
+		if type(RebuffedGetCurrentMapID) == "function" then
+			rebuffedMapOk, rebuffedMapID = pcall(RebuffedGetCurrentMapID)
+		end
+		local ascendedRaid
+		if rebuffedMapOk and rebuffedMapID then
+			ascendedRaid = rebuffedMapID == 533 or rebuffedMapID == 615 or rebuffedMapID == 616
+		else
+			local areaID = GetCurrentMapAreaID()
+			ascendedRaid = LastInstanceMapID == 536 or LastInstanceMapID == 532 or LastInstanceMapID == 528 or areaID == 536 or areaID == 532 or areaID == 528
+		end
+		if ascendedRaid and (difficulty == 1 or difficulty == 2) and (dynamicDifficulty or 0) == 0 and GetRaidDifficulty() == difficulty + 2 then
+			if difficulty == 1 then
+				return "heroic10", difficultyName.." - ", 193, maxPlayers
+			else
+				return "heroic25", difficultyName.." - ", 194, maxPlayers
+			end
+		end
 		if isDynamicInstance then -- Dynamic raids (ICC, RS)
 			if difficulty == 1 then -- 10 players
 				if dynamicDifficulty == 0 then
@@ -5796,6 +5843,185 @@ function DBM:GetCurrentInstanceDifficulty()
 			end
 		end
 	end
+	-- Rebuffed: never return nil from inside an instance; StartCombat concatenates the result and would abort the pull.
+	if instanceType == "raid" or instanceType == "party" then
+		return "unknown", (difficultyName or "").." - ", difficulty or 0, maxPlayers
+	end
+end
+
+---------------------------------
+--  Rebuffed: flexible raids  --
+---------------------------------
+-- Flex N as the server counts it: players inside the instance map except GMs, clamped to 10..30, frozen at the pull.
+-- The server says it in chat ("Naxxramas is scaled for %u players." / "... stays scaled for %u players until this fight ends."), sent when the count
+-- settles and at a pull to anyone who has not heard the current number; that is the number used here. Without it the raid
+-- members in the zone are counted. A boss mod may correct it at the pull from the boss's max health (SetFlexSizeAtPull).
+local flexAnnouncePatterns = {}
+do
+	local templates = {
+		"Naxxramas is scaled for %u players.",
+		"Naxxramas stays scaled for %u players until this fight ends.",
+		"낙스라마스가 %u명에 맞게 조정되었습니다.",
+		"이 전투가 끝날 때까지 낙스라마스는 %u명에 맞게 조정된 상태로 유지됩니다.",
+		"Naxxramas est ajusté pour %u joueurs.",
+		"Naxxramas reste ajusté pour %u joueurs jusqu'à la fin de ce combat.",
+		"Naxxramas ist auf %u Spieler skaliert.",
+		"Naxxramas bleibt bis zum Ende dieses Kampfes auf %u Spieler skaliert.",
+		"纳克萨玛斯已按%u名玩家调整。",
+		"本场战斗结束前，纳克萨玛斯将保持按%u名玩家调整。",
+		"納克薩瑪斯已依%u名玩家調整。",
+		"本場戰鬥結束前，納克薩瑪斯將維持依%u名玩家調整。",
+		"Naxxramas está ajustada para %u jugadores.",
+		"Naxxramas se mantiene ajustada para %u jugadores hasta el final de este combate.",
+		"Наксрамас настроен на число игроков: %u.",
+		"До конца этого боя Наксрамас остаётся настроен на число игроков: %u.",
+		"Naxxramas jest skalowany dla %u graczy.",
+		"Do końca tej walki Naxxramas pozostaje skalowany dla %u graczy.",
+		"Ulduar is scaled for %u players.",
+		"Ulduar stays scaled for %u players until this fight ends.",
+		"울두아르가 %u명에 맞게 조정되었습니다.",
+		"이 전투가 끝날 때까지 울두아르는 %u명에 맞게 조정된 상태로 유지됩니다.",
+		"Ulduar est ajusté pour %u joueurs.",
+		"Ulduar reste ajusté pour %u joueurs jusqu'à la fin de ce combat.",
+		"Ulduar ist auf %u Spieler skaliert.",
+		"Ulduar bleibt bis zum Ende dieses Kampfes auf %u Spieler skaliert.",
+		"奥杜尔已按%u名玩家调整。",
+		"本场战斗结束前，奥杜尔将保持按%u名玩家调整。",
+		"奧杜亞已依%u名玩家調整。",
+		"本場戰鬥結束前，奧杜亞將維持依%u名玩家調整。",
+		"Ulduar está ajustada para %u jugadores.",
+		"Ulduar se mantiene ajustada para %u jugadores hasta el final de este combate.",
+		"Ульдуар настроен на число игроков: %u.",
+		"До конца этого боя Ульдуар остаётся настроен на число игроков: %u.",
+		"Ulduar jest skalowany dla %u graczy.",
+		"Do końca tej walki Ulduar pozostaje skalowany dla %u graczy.",
+	}
+	for i = 1, #templates do
+		local escaped = templates[i]:gsub("%%u", "\001"):gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"):gsub("\001", "(%%d+)")
+		flexAnnouncePatterns[i] = escaped
+	end
+end
+
+-- Minimap label from the client extension, sent on every map entry: 0x80 flexible Normal | 0x40 count held
+-- for a fight | N. Registered with pcall on its own frame, so a client without the extension is unaffected.
+-- The last label and its map are kept for IsUlduarFlexInstance and dropped at each loading screen.
+do
+	local frame = CreateFrame("Frame")
+	if pcall(frame.RegisterEvent, frame, "REBUFFED_MINIMAP_DIFFICULTY") then
+		frame:RegisterEvent("PLAYER_LEAVING_WORLD")
+		frame:SetScript("OnEvent", function(_, event, code)
+			if event == "PLAYER_LEAVING_WORLD" then
+				DBM.MinimapLabelMapID, DBM.MinimapLabelFlex = nil, nil
+				return
+			end
+			code = tonumber(code)
+			if not code then return end
+			local ok, mapID = false, nil
+			if type(RebuffedGetCurrentMapID) == "function" then ok, mapID = pcall(RebuffedGetCurrentMapID) end
+			DBM.MinimapLabelMapID = ok and mapID or nil
+			DBM.MinimapLabelFlex = code >= 128
+			if code < 128 then return end
+			local n = bit.band(code, 0x3F)
+			if n < 10 or n > 30 then return end
+			DBM.FlexSizeAnnounced = n
+			if bit.band(code, 0x40) ~= 0 and #inCombat > 0 then
+				DBM:SetFlexSizeAtPull(n)
+			end
+		end)
+	end
+end
+
+function DBM:CHAT_MSG_SYSTEM(msg)
+	if not msg or not self:IsFlexInstance() then return end
+	for i = 1, #flexAnnouncePatterns do
+		local n = tonumber(msg:match(flexAnnouncePatterns[i]))
+		if n then
+			if n < 10 then n = 10 elseif n > 30 then n = 30 end
+			self.FlexSizeAnnounced = n
+			if #inCombat > 0 and i % 2 == 0 then -- "stays scaled ... until this fight ends": the number the running fight keeps
+				self:SetFlexSizeAtPull(n)
+			end
+			return
+		end
+	end
+end
+
+function DBM:GetFlexGroupSize(live)
+	if self.FlexSizeAtPull and not live then
+		return self.FlexSizeAtPull
+	end
+	if self.FlexSizeAnnounced then
+		return self.FlexSizeAnnounced
+	end
+	local n = self:GetNumRealGroupMembers()
+	if n < 10 then n = 10 elseif n > 30 then n = 30 end
+	return n
+end
+
+-- Correct N for the running fight (from the chat line or a boss's max health); also updates the group size DBM reports.
+function DBM:SetFlexSizeAtPull(n)
+	if not n or #inCombat == 0 or not self:IsFlexInstance() then return end
+	if n < 10 then n = 10 elseif n > 30 then n = 30 end
+	self.FlexSizeAtPull = n
+	LastGroupSize = n
+end
+
+-- Count blended between the 10N and 25N values, round half up, extrapolated past 25 (never below c10).
+function DBM:FlexCount(c10, c25, n)
+	n = n or self:GetFlexGroupSize()
+	local v = math.floor(c10 + (c25 - c10) * (n - 10) / 15 + 0.5)
+	return v < c10 and c10 or v
+end
+
+-- Period blended by rate between the 10N and 25N periods; a period that grows with the raid
+-- (p25 > p10) stops at the 25N value, a shrinking one keeps shrinking up to N = 30.
+function DBM:FlexPeriod(p10, p25, n)
+	n = n or self:GetFlexGroupSize()
+	local w = n - 10
+	if p25 > p10 and w > 15 then w = 15 end
+	return 15 * p10 * p25 / (15 * p25 + (p10 - p25) * w)
+end
+
+-- N from a flex boss's max health: linear between the 10N and 25N health (extrapolated past 25), or, for Thaddius,
+-- geometric up to 25 and linear above.
+function DBM:FlexSizeFromHealth(maxHealth, hp10, hp25, geometric)
+	if not maxHealth or maxHealth <= 0 or not hp10 or not hp25 or hp25 <= hp10 then return end
+	local n
+	if geometric and maxHealth <= hp25 then
+		n = 10 + 15 * math.log(maxHealth / hp10) / math.log(hp25 / hp10)
+	else
+		n = 10 + 15 * (maxHealth - hp10) / (hp25 - hp10)
+	end
+	n = math.floor(n + 0.5)
+	if n < 10 or n > 30 then return end
+	return n
+end
+
+-- Rebuffed: Ulduar's flexible Normal reaches the client as 25-player Normal without the dynamic flag (no flex row on the
+-- client for Ulduar); its Heroic arrives with the dynamic flag. A plain 25-player Normal (flexible Normal off, or a Heroic
+-- raid switched to Normal inside) looks the same, so the minimap label of this map decides when there is one; without it
+-- a 25-player Normal that is not Heroic is taken as the flex.
+function DBM:IsUlduarFlexInstance()
+	local _, instanceType, difficulty, _, _, dynamicDifficulty = GetInstanceInfo()
+	if instanceType ~= "raid" or difficulty ~= 2 or (dynamicDifficulty or 0) ~= 0 then return false end
+	local ok, mapID = false, nil
+	if type(RebuffedGetCurrentMapID) == "function" then ok, mapID = pcall(RebuffedGetCurrentMapID) end
+	local ulduar
+	if ok and mapID then
+		ulduar = mapID == 603
+		if ulduar and self.MinimapLabelMapID == 603 then
+			return self.MinimapLabelFlex and true or false
+		end
+	else
+		ulduar = LastInstanceMapID == 530 or GetCurrentMapAreaID() == 530
+	end
+	return ulduar and (GetRaidDifficulty() or 0) < 3 or false
+end
+
+function DBM:IsFlexInstance()
+	local _, instanceType, difficulty, _, maxPlayers = GetInstanceInfo()
+	if instanceType ~= "raid" then return false end
+	return difficulty == 6 or (difficulty and difficulty > 4 and maxPlayers == 30) or self:IsUlduarFlexInstance() or false
 end
 
 function DBM:GetCurrentArea()
@@ -6131,7 +6357,7 @@ do
 			elseif value == "false" then
 				mod.vb[name] = false
 			else
-				mod.vb[name] = value
+				mod.vb[name] = tonumber(value) or value -- Rebuffed: numbers arrive as strings after a reload
 				if name == "phase" then
 					mod:SetStage(value)--Fire stage callback for 3rd party mods when stage is recovered
 				end
@@ -6934,7 +7160,7 @@ end
 --Dungeons: normal, heroic. Raids: LFR, normal
 function bossModPrototype:IsEasy()
 	local diff = savedDifficulty or DBM:GetCurrentInstanceDifficulty()
-	return diff == "normal" or diff == "heroic5" or diff == "normal5"
+	return diff == "normal" or diff == "heroic5" or diff == "normal5" or diff == "flex"
 end
 
 --Dungeons: mythic, mythic+. Raids: heroic, mythic
@@ -6946,7 +7172,39 @@ end
 --Pretty much ANYTHING that has a normal mode
 function bossModPrototype:IsNormal()
 	local diff = savedDifficulty or DBM:GetCurrentInstanceDifficulty()
-	return diff == "normal5" or diff == "normal10" or diff == "normal20" or diff == "normal25" or diff == "normal40"
+	return diff == "normal5" or diff == "normal10" or diff == "normal20" or diff == "normal25" or diff == "normal40" or diff == "flex"
+end
+
+-- Rebuffed: flex N from the boss's max health once the fight runs (exact; Core rescales a boss at the pull).
+-- Returns the new N when it differs from the one in use, so the mod can restart what depends on it; nil otherwise.
+function bossModPrototype:CorrectFlexSizeFromHealth(cid, hp10, hp25, geometric)
+	if not self:IsFlex() then return end
+	local uId = DBM:GetUnitIdFromCID(cid)
+	if not uId then return end
+	local n = DBM:FlexSizeFromHealth(UnitHealthMax(uId), hp10, hp25, geometric)
+	if n and n ~= DBM:GetFlexGroupSize() then
+		DBM:SetFlexSizeAtPull(n)
+		return n
+	end
+end
+
+-- Rebuffed: flexible Naxxramas Normal (10-30 players, scaled to the players at the pull)
+function bossModPrototype:IsFlex()
+	local diff = savedDifficulty or DBM:GetCurrentInstanceDifficulty()
+	return diff == "flex"
+end
+
+-- Flex N (10-30) fixed at the pull; outside flex the size of the template (10 or 25), or nil.
+function bossModPrototype:GetFlexSize()
+	if self:IsFlex() then
+		return DBM:GetFlexGroupSize()
+	end
+	local diff = savedDifficulty or DBM:GetCurrentInstanceDifficulty()
+	if diff == "normal10" or diff == "heroic10" then
+		return 10
+	elseif diff == "normal25" or diff == "heroic25" then
+		return 25
+	end
 end
 
 --Pretty much ANYTHING that has a heroic mode
@@ -11751,4 +12009,3 @@ function bossModPrototype:GetLocalizedStrings()
 	self.localization.miscStrings.name = self.localization.general.name
 	return self.localization.miscStrings
 end
-

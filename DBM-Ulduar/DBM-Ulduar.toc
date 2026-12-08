@@ -11,7 +11,7 @@
 ## X-DBM-Mod: 1
 ## X-DBM-Mod-Type: RAID
 ## X-DBM-Mod-Category: WOTLK
-## X-DBM-StatTypes: normal,normal25
+## X-DBM-StatTypes: normal,normal25,flex,heroic,heroic25
 ## X-DBM-Mod-Name: Ulduar
 ## X-DBM-Mod-Name-ruRU: Ульдуар
 ## X-DBM-Mod-Name-koKR: 울두아르
@@ -36,7 +36,6 @@ localization.fr.lua
 localization.ru.lua
 localization.tw.lua
 localization.kr.lua
-localization.tw.lua
 localization.es.lua
 localization.cn.lua
 

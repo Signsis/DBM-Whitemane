@@ -1,7 +1,7 @@
 local mod	= DBM:NewMod("Freya", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20221031103116")
+mod:SetRevision("20261202120000")
 
 mod:SetCreatureID(32906)
 mod:RegisterCombat("combat")
@@ -12,12 +12,11 @@ mod:RegisterEvents(
 	"CHAT_MSG_MONSTER_YELL"
 )
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 62437 62859",
-	"SPELL_CAST_SUCCESS 62678 62873 62619 63571 62589 64587 64650 63601 62451 62865",
-	"SPELL_AURA_APPLIED 62283 62438 62439 62861 62862 62930 62451 62865",
-	"SPELL_AURA_REMOVED 62519 62861 62438 63571 62589",
+	"SPELL_CAST_START 62437 62859 62623 62872",
+	"SPELL_CAST_SUCCESS 62678 62873 62619 63571 62589 9251114 9251146 64604 64648 63601 62451 62865 9251110 9251124 62862 62439",
+	"SPELL_AURA_APPLIED 62283 62438 62439 62861 62862 62930 9251107 9251125 62451 62865 9251110 9251124 64600",
+	"SPELL_AURA_REMOVED 62519 62283 62438 62439 62861 62862 62930 9251107 9251125 63571 62589 9251114 9251146",
 	"UNIT_DIED",
-	"UNIT_SPELLCAST_SUCCEEDED boss1",
 	"CHAT_MSG_RAID_BOSS_EMOTE"
 )
 
@@ -33,6 +32,7 @@ mod:RegisterEventsInCombat(
 local warnSimulKill				= mod:NewAnnounce("WarnSimulKill", 1)
 
 local timerEnrage				= mod:NewBerserkTimer(600)
+local timerWaveCD				= mod:NewCDTimer(60, 62678, nil, nil, nil, 1, nil, nil, true)
 
 -- Stage One
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(1))
@@ -45,7 +45,8 @@ local yellNatureFury			= mod:NewYell(63571)
 -- local timerAlliesOfNature		= mod:NewNextTimer(60, 62678, nil, nil, nil, 1, 62947, DBM_COMMON_L.IMPORTANT_ICON..DBM_COMMON_L.DAMAGE_ICON) -- No CD. Not going to implement
 local timerSimulKill			= mod:NewTimer(10, "TimerSimulKill", nil, nil, nil, 5, DBM_COMMON_L.DAMAGE_ICON, nil, nil, nil, nil, nil, nil, 62678)
 local timerNatureFury			= mod:NewTargetTimer(7.9, 63571, nil, nil, nil, 3) -- ~5s variance (25 man HM log 2022/07/17) - 13.6, 7.9, 8.8, 11.7, 11.7, 12.9, 11.4
-local timerLifebinderCD			= mod:NewCDTimer(30, 62584, nil, nil, nil, 1, nil, DBM_COMMON_L.IMPORTANT_ICON) -- 10s variance (S2 VOD review || 25 man HM log 2022/07/17) - 40 || 42.7, 42.0; 46.8, 47.2
+local timerLifebinderCD			= mod:NewCDTimer(35, 62584, nil, nil, nil, 1, nil, DBM_COMMON_L.IMPORTANT_ICON, true) -- 35-45
+local timerSunbeamCD				= mod:NewCDTimer(30, 62872, nil, nil, nil, 3, nil, nil, true)
 
 mod:AddRangeFrameOption(8, 63571)
 mod:AddSetIconOption("SetIconOnFury", 63571, false, false, {7, 8})
@@ -56,8 +57,8 @@ local warnPhase2				= mod:NewPhaseAnnounce(2, 3, nil, nil, nil, nil, nil, 2)
 
 local specWarnNatureBombSummon	= mod:NewSpecialWarningMove(64604) -- Nature Bomb (Summon) - Move away from area of effect when Nature Bomb is summoned
 
-local timerNextNatureBombSummon	= mod:NewNextTimer(2, 64604, nil, nil, nil, 2) -- Nature Bomb (Summon), estimated from first explosion. REVIEW! Has variance (2s?)
-local timerNatureBombExplosion	= mod:NewCastTimer(10, 64587, 34539, nil, nil, 2) -- On explosion, not on summon. Applied a Explosion text. REVIEW! 2s variance from first explosion from the set to the first explosion from the next set (S3 HM log 2022/07/22) - 11, 10.3, 11.9, 11.2, 10.4, 11.3, 10.5
+local timerNextNatureBombSummon	= mod:NewCDTimer(15, 64604, nil, nil, nil, 2, nil, nil, true) -- 15-20
+local timerNatureBombExplosion	= mod:NewCastTimer(10, 64587, 34539, nil, nil, 2)
 
 -- Hard Mode
 mod:AddTimerLine(DBM_COMMON_L.HEROIC_ICON..DBM_CORE_L.HARD_MODE)
@@ -68,9 +69,9 @@ local yellIronRoots				= mod:NewYell(62438)
 local specWarnGroundTremor		= mod:NewSpecialWarningCast(62859, "SpellCaster", nil, 2, 1, 2)	-- Hard mode Elder Stonebark Alive
 local specWarnUnstableBeam		= mod:NewSpecialWarningMove(62865, nil, nil, nil, 1, 2)	-- Hard mode Elder Brightleaf Alive
 
-local timerGroundTremorCD		= mod:NewCDTimer(30, 62859, nil, nil, nil, 2) -- ~10s variance (25 man HM log 2022/07/17) - 27.4, 25.8, 25.5, 26.5; 26.8, 26.1, 26.2, 25.7, 27.2
-local timerIronRootsCD			= mod:NewCDTimer(30, 62438, nil, nil, nil, 3) -- ~7s variance (could be 10s) (2022/07/05 log review || 25 man HM log 2022/07/17) - 12, 16 || 15.9, 16.5, 14.8, 18.7, 13.8, 12.8, 13.4, 19.1; 13.2, 17.9, 12.1, 15.7, 15.0, 15.9, 12.3, 15.4
-local timerUnstableBeamCD		= mod:NewCDTimer(30, 62865, nil, nil, nil, 2, nil, nil, true) -- Hard mode Sun Beam. ~5s variance [15-20]. Added "keep" arg (2022/07/05 log review || 25 man HM log 2022/07/17 || 25H Lordaeron 2022/10/30) - 18.7, 16.6 || 15.8, 20.0, 17.3, 18.9, 16.1, 16.6, 15.6 ; 20.4, 17.4, 16.5, 18.3, 16.9, 16.1, 16.3 || 17.6
+local timerGroundTremorCD		= mod:NewCDTimer(25, 62859, nil, nil, nil, 2, nil, nil, true) -- 25-38
+local timerIronRootsCD			= mod:NewCDTimer(30, 62438, nil, nil, nil, 3, nil, nil, true) -- 30-38
+local timerUnstableBeamCD		= mod:NewCDTimer(30, 62865, nil, nil, nil, 2, nil, nil, true) -- 30-38
 
 mod:AddSetIconOption("SetIconOnRoots", 62438, false, false, {6, 5, 4})
 
@@ -82,15 +83,25 @@ mod.vb.iconId = 6
 mod.vb.waves = 0
 mod.vb.isHardMode = false
 
+local function elderAlive(key)
+	local elders = DBM:GetModByName("Freya_Elders")
+	return not (elders and elders.vb and elders.vb[key])
+end
+
 function mod:OnCombatStart(delay)
 	self.vb.altIcon = true
 	self.vb.iconId = 6
 	self.vb.waves = 0
 	self:SetStage(1)
-	timerEnrage:Start(-delay)
+	if self:IsDifficulty("heroic10", "heroic25") then
+		timerEnrage:Start(480-delay)
+	else
+		timerEnrage:Start(-delay)
+	end
 	table.wipe(adds)
---	timerAlliesOfNature:Start(10-delay)
-	timerLifebinderCD:Start(30-delay) -- ~15s variance (could be more, insufficient data). (25 man HM log 2022/07/17) - 26.1, 39.7
+	timerWaveCD:Start(10-delay)
+	timerLifebinderCD:Start(30-delay)
+	timerSunbeamCD:Start(23-delay) -- 23-29
 end
 
 function mod:OnCombatEnd(wipe)
@@ -112,12 +123,14 @@ function mod:SPELL_CAST_START(args)
 		specWarnGroundTremor:Show()
 		specWarnGroundTremor:Play("stopcast")
 		timerGroundTremorCD:Start()
+	elseif args:IsSpellID(62623, 62872) then
+		timerSunbeamCD:Start()
 	end
 end
 
 function mod:SPELL_CAST_SUCCESS(args)
 	local spellId = args.spellId
-	if args:IsSpellID(63571, 62589) then -- Nature's Fury
+	if args:IsSpellID(63571, 62589, 9251114, 9251146) then -- Nature's Fury
 		if self.Options.SetIconOnFury then
 			self.vb.altIcon = not self.vb.altIcon	--Alternates between Skull and X
 			self:SetIcon(args.destName, self.vb.altIcon and 7 or 8, 10)
@@ -133,27 +146,28 @@ function mod:SPELL_CAST_SUCCESS(args)
 			warnNatureFury:Show(args.destName)
 		end
 		timerNatureFury:Start(args.destName)
-	elseif args:IsSpellID(64587, 64650) then -- Nature Bomb
-		if self:AntiSpam(3, 1) and self:IsInCombat() then
-			specWarnNatureBombSummon:Cancel()
- 			if self:IsHeroic() then
-				timerNextNatureBombSummon:Start(2.3)
-				timerNatureBombExplosion:Start(12.3)
-				specWarnNatureBombSummon:Schedule(2.3)
-			else
-				timerNextNatureBombSummon:Start(7)
-				timerNatureBombExplosion:Start(17.5)
-				specWarnNatureBombSummon:Schedule(7)
-			end
+	elseif spellId == 64604 then -- Nature Bomb selector
+		if self.vb.phase < 2 then
+			self:SetStage(2)
+			warnPhase2:Show()
+			warnPhase2:Play("ptwo")
+			timerWaveCD:Stop()
 		end
-	elseif args:IsSpellID(62451, 62865) and self:AntiSpam(5, 2) then -- Unstable Energy (Sun Beam)
+		timerNextNatureBombSummon:Start()
+	elseif spellId == 64648 then -- Nature Bomb launched at a player
+		if args:IsPlayer() then
+			specWarnNatureBombSummon:Show()
+		end
+	elseif args:IsSpellID(62862, 62439) then -- Strengthened Iron Roots
+		timerIronRootsCD:Start()
+	elseif args:IsSpellID(62451, 62865, 9251110, 9251124) and self:GetCIDFromGUID(args.sourceGUID) == 33170 and self:AntiSpam(5, 2) then -- Unstable Energy (Sun Beam) of Freya
 		timerUnstableBeamCD:Start()
 		warnUnstableBeamSoon:Schedule(27)
 	end
 end
 
 function mod:SPELL_AURA_APPLIED(args)
-	if args:IsSpellID(62283, 62438, 62439, 62861, 62862, 62930) then --  Roots
+	if args:IsSpellID(62283, 62438, 62439, 62861, 62862, 62930, 9251107, 9251125) then --  Roots
 		warnIronRoots:CombinedShow(0.5, args.destName)
 		if args:IsPlayer() then
 			yellIronRoots:Yell()
@@ -162,9 +176,13 @@ function mod:SPELL_AURA_APPLIED(args)
 		if self.Options.SetIconOnRoots then
 			self:SetIcon(args.destName, self.vb.iconId, 15)
 		end
-	elseif args:IsSpellID(62451, 62865) and args:IsPlayer() then
+	elseif args:IsSpellID(62451, 62865, 9251110, 9251124) and args:IsPlayer() then
 		specWarnUnstableBeam:Show()
 		specWarnUnstableBeam:Play("runaway")
+	elseif args.spellId == 64600 then -- Nature Bomb lands
+		if self:AntiSpam(3, 3) then
+			timerNatureBombExplosion:Start()
+		end
 	end
 end
 
@@ -173,15 +191,14 @@ function mod:SPELL_AURA_REMOVED(args)
 		warnPhase2:Show()
 		warnPhase2:Play("ptwo")
 		self:SetStage(2)
-		timerNextNatureBombSummon:Start(15.7) --  Confirmed bug (2022/08/01) that Freya uses this ability before phase 2 begins! No log to identify a trigger for it. REVIEW! variance [?] (VODs) - ~8; ~6
-		specWarnNatureBombSummon:Schedule(15.7) -- delayed to the maximum timer possible
-		timerNatureBombExplosion:Start(25.5) -- REVIEW! variance [?] (S3 HM log 2022/07/22) - 13.4
-	elseif args:IsSpellID(62861, 62438) then
+		timerWaveCD:Stop()
+		timerNextNatureBombSummon:Start(15)
+	elseif args:IsSpellID(62283, 62438, 62439, 62861, 62862, 62930, 9251107, 9251125) then
 		if self.Options.SetIconOnRoots then
 			self:RemoveIcon(args.destName)
 		end
 		self.vb.iconId = self.vb.iconId + 1
-	elseif args:IsSpellID(63571, 62589) then -- Nature's Fury
+	elseif args:IsSpellID(63571, 62589, 9251114, 9251146) then -- Nature's Fury
 		if self.Options.SetIconOnFury then
 			self:RemoveIcon(args.destName)
 		end
@@ -212,21 +229,21 @@ function mod:UNIT_DIED(args)
 	end
 end
 
-function mod:UNIT_SPELLCAST_SUCCEEDED(_, spellName)
-	if spellName == GetSpellInfo(62438) then
-		timerIronRootsCD:Start()
-	end
-end
-
 function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if msg == L.YellPullNormal then -- Yell fires before IEEU, so set HM variable here instead of OnCombatStart
 		self.vb.isHardMode = false
 	elseif msg == L.YellPullHard then
 		self.vb.isHardMode = true
-		timerGroundTremorCD:Start(30) -- 6s variance (could be more, insufficient data). (2022/07/05 10m Lord transcriptor log || 2021 S2 cleu + VOD review || 25 man FM log) - 16 || 11, 13, 17 || 17.5, 11.3
-		timerIronRootsCD:Start(15) -- ~6s variance (could be more, insufficient data). (25 man FM log) - 8.5, 14.9
-		timerUnstableBeamCD:Start(45) -- REVIEW! ~7s variance [10.7-17.5] (25 man FM log || 25H Lordaeron 2022/10/30_1 elder up) - 17.5, 15.5 || 10.7
-		warnUnstableBeamSoon:Schedule(42)
+		if elderAlive("stonebarkDead") then
+			timerGroundTremorCD:Start(30)
+		end
+		if elderAlive("ironbranchDead") then
+			timerIronRootsCD:Start(15)
+		end
+		if elderAlive("brightleafDead") then
+			timerUnstableBeamCD:Start(45)
+			warnUnstableBeamSoon:Schedule(42)
+		end
  	elseif msg == L.SpawnYell then
 		adds[33202] = true
 		adds[32916] = true
@@ -235,7 +252,14 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 end
 
 function mod:CHAT_MSG_RAID_BOSS_EMOTE(msg)
-	if strmatch(msg, L.EmoteLGift) then
+	if strmatch(msg, L.EmoteWave) then
+		self.vb.waves = self.vb.waves + 1
+		if self.vb.waves < 6 then
+			timerWaveCD:Start()
+		else
+			timerWaveCD:Stop()
+		end
+	elseif strmatch(msg, L.EmoteLGift) then
 		specWarnLifebinder:Show()
 		specWarnLifebinder:Play("targetchange")
 		timerLifebinderCD:Start()

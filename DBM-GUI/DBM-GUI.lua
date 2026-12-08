@@ -681,7 +681,7 @@ do
 		area.frame:SetPoint("TOPLEFT", 10, modProfileArea and -260 or -25)
 
 		local statOrder = {
-			"normal", "normal25", "heroic", "heroic25", "mythic", "timewalker"
+			"normal", "normal25", "flex", "heroic", "heroic25", "mythic", "timewalker"
 		}
 
 		for _, mod in ipairs(DBM.Mods) do
@@ -752,6 +752,7 @@ do
 					normal25	= RAID_DIFFICULTY2,
 					heroic		= RAID_DIFFICULTY3,
 					heroic25	= RAID_DIFFICULTY4,
+					flex		= _G.REBUFFED_RAID_DIFFICULTY_FLEX or "10-30 Players",
 					mythic		= L.PLAYER_DIFFICULTY6,
 					timewalker	= L.PLAYER_DIFFICULTY_TIMEWALKER
 				}

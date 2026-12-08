@@ -1,24 +1,24 @@
 local mod	= DBM:NewMod("Razorscale", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20220710223858")
+mod:SetRevision("20261202100200")
 mod:SetCreatureID(33186)
 
-mod:RegisterCombat("combat_yell", L.YellAir)
+mod:RegisterCombat("combat_yell", L.YellAir, L.YellCommander)
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 63317 64021 63236",
+	"SPELL_CAST_START 63317 64021 9251136 9251153 63236 64016 64023",
 	"SPELL_AURA_APPLIED 64771",
 	"SPELL_AURA_APPLIED_DOSE 64771",
-	"SPELL_DAMAGE 64733 64704",
-	"SPELL_MISSED 64733 64704",
+	"SPELL_DAMAGE 64733 64704 9251180 9251183",
+	"SPELL_MISSED 64733 64704 9251180 9251183",
 	"CHAT_MSG_MONSTER_YELL",
 	"CHAT_MSG_RAID_BOSS_EMOTE",
 	"UNIT_SPELLCAST_SUCCEEDED boss1"
 )
 
 -- General
-local enrageTimer					= mod:NewBerserkTimer(600)
+local enrageTimer					= mod:NewBerserkTimer(720)
 
 -- Stage One
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(1))
@@ -31,10 +31,12 @@ local specWarnDevouringFlameYou		= mod:NewSpecialWarningYou(64733, false, nil, n
 local specWarnDevouringFlameNear	= mod:NewSpecialWarningClose(64733, false, nil, nil, 1, 2)
 local yellDevouringFlame			= mod:NewYell(64733)
 
-local timerTurret1					= mod:NewTimer(53, "timerTurret1", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON) -- 25 man log review (2022/07/10)
-local timerTurret2					= mod:NewTimer(73, "timerTurret2", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON) -- 25 man log review (2022/07/10)
-local timerTurret3					= mod:NewTimer(93, "timerTurret3", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON) -- 25 man log review (2022/07/10)
-local timerTurret4					= mod:NewTimer(113, "timerTurret4", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON) -- 25 man log review (2022/07/10)
+local timerTurret1					= mod:NewTimer(53, "timerTurret1", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON)
+local timerTurret2					= mod:NewTimer(73, "timerTurret2", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON)
+local timerTurret3					= mod:NewTimer(93, "timerTurret3", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON)
+local timerTurret4					= mod:NewTimer(113, "timerTurret4", 48642, nil, nil, 5, DBM_COMMON_L.IMPORTANT_ICON)
+local timerAdds						= mod:NewTimer(40, "timerAdds", 62899, nil, nil, 1)
+local timerDevouringFlameCD			= mod:NewCDTimer(6, 63236, nil, nil, nil, 3, nil, nil, true)
 
 -- Stage Two
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(2))
@@ -43,15 +45,54 @@ local warnFuseArmor					= mod:NewStackAnnounce(64771, 2, nil, "Tank")
 local specWarnFuseArmor				= mod:NewSpecialWarningStack(64771, nil, 2, nil, nil, 1, 6)
 local specWarnFuseArmorOther		= mod:NewSpecialWarningTaunt(64771, nil, nil, nil, 1, 2)
 
-local timerDeepBreathCooldown		= mod:NewCDTimer(20.1, 64021, nil, nil, nil, 5) -- ~3s variance (25 man log review 2022/07/10) - 23.0, 20.1
+local timerDeepBreathCooldown		= mod:NewCDTimer(15, 64021, nil, nil, nil, 5, nil, nil, true) -- 15-18s
 local timerDeepBreathCast			= mod:NewCastTimer(2.5, 64021)
-local timerGrounded					= mod:NewTimer(37, "timerGrounded", nil, nil, nil, 6)
-local timerFuseArmorCD				= mod:NewCDTimer(10.1, 64771, nil, "Tank", nil, 5, nil, DBM_COMMON_L.TANK_ICON) -- 10s variance (25 man log review 2022/07/10) - 10.1, 20.1
+local timerGrounded					= mod:NewTimer(36.5, "timerGrounded", nil, nil, nil, 6)
+local timerFuseArmorCD				= mod:NewCDTimer(10, 64771, nil, "Tank", nil, 5, nil, DBM_COMMON_L.TANK_ICON, true) -- 10-15s
+local timerFlameBuffetCD			= mod:NewCDTimer(10, 64016, nil, nil, nil, 2, nil, nil, true) -- 10-15s
 
 mod:GroupSpells(63236, 64733) -- Devouring Flame (cast and damage)
 
 local combattime = 0
 local isGrounded = false
+local permaGround = false
+local turretLarge = false
+
+-- four harpoons in 25-player Heroic and in Normal from 18 players, two otherwise
+local function isLarge(self)
+	if self:IsDifficulty("heroic25") then
+		return true
+	elseif self:IsDifficulty("heroic10", "normal10") then
+		return false
+	end
+	return (self:GetFlexSize() or 25) >= 18
+end
+
+local function startTurrets(self, delay)
+	turretLarge = isLarge(self)
+	warnTurretsReadySoon:Cancel()
+	warnTurretsReady:Cancel()
+	if turretLarge then
+		warnTurretsReadySoon:Schedule(93-delay)
+		warnTurretsReady:Schedule(113-delay)
+		timerTurret1:Start(-delay) -- 53
+		timerTurret2:Start(-delay) -- 73
+		timerTurret3:Start(-delay) -- 93
+		timerTurret4:Start(-delay) -- 113
+	else
+		warnTurretsReadySoon:Schedule(51.8-delay)
+		warnTurretsReady:Schedule(71.8-delay)
+		timerTurret1:Start(51.8-delay)
+		timerTurret2:Start(71.8-delay)
+	end
+end
+
+local function checkN(self)
+	local n = self:CorrectFlexSizeFromHealth(33186, 3560000, 10000000)
+	if n and not isGrounded and not permaGround and isLarge(self) ~= turretLarge then
+		startTurrets(self, GetTime() - combattime)
+	end
+end
 
 function mod:FlameTarget(targetname)
 	if not targetname then return end
@@ -70,29 +111,36 @@ end
 function mod:OnCombatStart(delay)
 	self:SetStage(1)
 	isGrounded = false
-	enrageTimer:Start(-delay)
-	combattime = GetTime()
-	if self:IsDifficulty("normal10", "heroic10") then
-		warnTurretsReadySoon:Schedule(51.8-delay)
-		warnTurretsReady:Schedule(71.8-delay)
-		timerTurret1:Start(51.8-delay)
-		timerTurret2:Start(71.8-delay)
+	permaGround = false
+	if self:IsHeroic() then
+		enrageTimer:Start(420-delay)
 	else
-		warnTurretsReadySoon:Schedule(93-delay)
-		warnTurretsReady:Schedule(113-delay)
-		timerTurret1:Start(-delay) -- 53
-		timerTurret2:Start(-delay) -- 73
-		timerTurret3:Start(-delay) -- 93
-		timerTurret4:Start(-delay) -- 113
+		enrageTimer:Start(-delay)
+	end
+	combattime = GetTime() - delay
+	startTurrets(self, delay)
+	timerAdds:Start(6-delay)
+	timerDevouringFlameCD:Start(9-delay)
+	if self:IsFlex() then
+		self:Schedule(1.5, checkN, self)
 	end
 end
 
 function mod:SPELL_CAST_START(args)
-	if args:IsSpellID(63317, 64021) then	-- Flame Breath
+	if args:IsSpellID(63317, 64021, 9251136, 9251153) then	-- Flame Breath
 		timerDeepBreathCast:Start()
-		timerDeepBreathCooldown:Start()
+		if permaGround then
+			timerDeepBreathCooldown:Start()
+			-- a Devouring Flame due within 3.5s waits until 4.5s after the breath
+			if timerDevouringFlameCD:GetRemaining() < 3.5 then
+				timerDevouringFlameCD:Start(4.5)
+			end
+		end
 	elseif args.spellId == 63236 then
+		timerDevouringFlameCD:Start(permaGround and 10 or 6)
 		self:BossTargetScanner(args.sourceGUID, "FlameTarget", 0.1, 12)
+	elseif args:IsSpellID(64016, 64023) then	-- Flame Buffet
+		timerFlameBuffetCD:Start()
 	end
 end
 
@@ -124,7 +172,7 @@ end
 mod.SPELL_AURA_APPLIED_DOSE = mod.SPELL_AURA_APPLIED
 
 function mod:SPELL_DAMAGE(_, _, _, destGUID, _, _, spellId)
-	if (spellId == 64733 or spellId == 64704) and destGUID == UnitGUID("player") and self:AntiSpam() then
+	if (spellId == 64733 or spellId == 64704 or spellId == 9251180 or spellId == 9251183) and destGUID == UnitGUID("player") and self:AntiSpam() then
 		specWarnDevouringFlame:Show()
 		specWarnDevouringFlame:Play("runaway")
 	end
@@ -136,33 +184,36 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(emote)
 		-- phase2
 		self:SetStage(2)
 		isGrounded = true
+		permaGround = true
 		timerTurret1:Stop()
 		timerTurret2:Stop()
 		timerTurret3:Stop()
 		timerTurret4:Stop()
 		timerGrounded:Stop()
-		timerFuseArmorCD:Start(15) -- REVIEW! variance? (25 man log review 2022/07/10) - 19
+		timerAdds:Stop()
+		timerDeepBreathCooldown:Stop()
+		timerDevouringFlameCD:Stop()
+		warnTurretsReadySoon:Cancel()
+		warnTurretsReady:Cancel()
+		timerFuseArmorCD:Start(15)
+		timerDeepBreathCooldown:Start(18) -- 18s, then 15-18s
+		timerDevouringFlameCD:Start(22) -- 22s, then 10-12s
+		timerFlameBuffetCD:Start(10) -- 10-15s
 	end
 end
 
 function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if isGrounded and (msg == L.YellAir or msg == L.YellAir2) and GetTime() - combattime > 30 then
-		isGrounded = false -- warmane resets the timers idk why
-		if self:IsDifficulty("normal10", "heroic10") then
-			warnTurretsReadySoon:Schedule(23)
-			warnTurretsReady:Schedule(43)
-			timerTurret1:Start(23)
-			timerTurret2:Start(43)
-		else
-			warnTurretsReadySoon:Schedule(93)
-			warnTurretsReady:Schedule(113)
-			timerTurret1:Start()
-			timerTurret2:Start()
-			timerTurret3:Start()
-			timerTurret4:Start()
-		end
+		isGrounded = false
+		timerDeepBreathCooldown:Stop()
+		startTurrets(self, 0)
+		timerAdds:Start(12) -- she takes off with the yell and is back in the air about 6s later
+		timerDevouringFlameCD:Start(15)
 	elseif msg == L.YellGround then
 		timerGrounded:Start()
+		timerDeepBreathCooldown:Start(30) -- the breath that ends the ground phase
+		timerAdds:Stop()
+		timerDevouringFlameCD:Stop()
 		isGrounded = true
 	end
 end
