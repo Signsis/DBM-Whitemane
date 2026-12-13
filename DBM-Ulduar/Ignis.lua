@@ -1,15 +1,15 @@
 local mod	= DBM:NewMod("Ignis", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
 
-mod:SetRevision("20261202100000")
+mod:SetRevision("20221011211626")
 mod:SetCreatureID(33118)
 mod:SetUsedIcons(8)
 
 mod:RegisterCombat("combat")
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 62680 63472 9251117 9251139 62488",
-	"SPELL_CAST_SUCCESS 62546 62548 63476 63474",
+	"SPELL_CAST_START 62680 63472 62488 9251117 9251139",
+	"SPELL_CAST_SUCCESS 62548 63474",
 	"SPELL_AURA_APPLIED 62717 63477 62382 67114",
 	"SPELL_AURA_REMOVED 62717 63477"
 )
@@ -21,13 +21,13 @@ local specWarnFlameJetsCast		= mod:NewSpecialWarningCast(63472, "SpellCaster", n
 local specWarnFlameBrittle		= mod:NewSpecialWarningSwitch(62382, "Dps", nil, nil, 1, 2)
 
 local timerFlameJetsCast		= mod:NewCastTimer(2.7, 63472, nil, nil, nil, 5, nil, DBM_COMMON_L.IMPORTANT_ICON)
-local timerFlameJetsCooldown	= mod:NewCDTimer(25, 63472, nil, nil, nil, 2, nil, DBM_COMMON_L.IMPORTANT_ICON, true)
-local timerActivateConstruct	= mod:NewCDCountTimer(40, 62488, nil, nil, nil, 1, nil, nil, true)
-local timerScorchCooldown		= mod:NewCDTimer(20, 63473, nil, nil, nil, 5, nil, nil, true)
-local timerSlagPotCD			= mod:NewCDTimer(24, 63477, nil, nil, nil, 3, nil, nil, true)
+local timerFlameJetsCooldown	= mod:NewCDTimer(25, 63472, "Flame Jets", nil, nil, 2, nil, DBM_COMMON_L.IMPORTANT_ICON, true) -- 10/25 diff. ~3s variance. Transcriptor snippet below. Added "keep" arg
+local timerActivateConstruct	= mod:NewCDCountTimer(40, 62488, nil, nil, nil, 1, nil, nil, true) -- 10/25 diff. ~6s variance. Transcriptor snippet below. Added "keep" arg
+--[[ local timerScorchCast			= mod:NewCastTimer(3, 63473) ]]
+local timerScorchCooldown		= mod:NewCDTimer(20, 63473, "Scorch", nil, nil, 5, nil, nil, true)
+local timerSlagPotCD			= mod:NewCDTimer(24, 63477, "Slag Pot", nil, nil, 3, nil, nil, true)
 local timerSlagPot				= mod:NewTargetTimer(10, 63477, nil, nil, nil, 3, nil, DBM_COMMON_L.DEADLY_ICON)
 local timerAchieve				= mod:NewAchievementTimer(240, 2930)
-local berserkTimer				= mod:NewBerserkTimer(800)
 
 local soundAuraMastery			= mod:NewSound(63472, "soundConcAuraMastery")
 
@@ -52,10 +52,6 @@ local function slagPotPeriod(self)
 	return period
 end
 
-local function checkN(self)
-	return self:CorrectFlexSizeFromHealth(33118, 5580000, 17000000)
-end
-
 local function isBuffOwner(uId, spellId)
 	if not uId and not spellId then return end
 	local _, _, _, _, _, _, _, unitCaster = DBM:UnitBuff(uId, spellId)
@@ -71,17 +67,12 @@ function mod:OnCombatStart(delay)
 	timerAchieve:Start()
 	if self:IsHeroic() then
 		timerActivateConstruct:Start(30-delay, 1)
-		berserkTimer:Start(600-delay)
 	else
 		timerActivateConstruct:Start(40-delay, 1)
-		berserkTimer:Start(800-delay)
 	end
-	timerScorchCooldown:Start(12-delay)
-	timerFlameJetsCooldown:Start(32-delay)
+	timerScorchCooldown:Start(12-delay) -- (10m Frostmourne 2022/07/17 || 25m Lordaeron 2022/10/05 || 25m Lordaeron 2022/10/09) - 25.0 || 25.0 || 25.0
+	timerFlameJetsCooldown:Start(31.8-delay) -- 25 man log review (2022/07/10)
 	timerSlagPotCD:Start(25-delay)
-	if self:IsFlex() then
-		self:Schedule(1.5, checkN, self)
-	end
 end
 
 function mod:SPELL_CAST_START(args)
@@ -107,11 +98,8 @@ function mod:SPELL_CAST_START(args)
 end
 
 function mod:SPELL_CAST_SUCCESS(args)
-	if args:IsSpellID(62546, 63474) then	-- Scorch cast
-		self:AntiSpam(6, 2)
+	if args:IsSpellID(62548, 63474) then	-- Scorch
 		timerScorchCooldown:Start()
-	elseif args:IsSpellID(62548, 63476) and self:AntiSpam(6, 2) then	-- scorched ground only, cast missed
-		timerScorchCooldown:Start(17)
 	end
 end
 
