@@ -57,6 +57,14 @@ function mod:ShadowCrashTarget(targetname, uId)
 		specWarnShadowCrash:Show()
 		specWarnShadowCrash:Play("runaway")
 		yellShadowCrash:Yell()
+		if self.Options.CrashArrow then
+			local x, y = GetPlayerMapPosition("player")
+			if x == 0 and y == 0 then
+				SetMapToCurrentZone()
+				x, y = GetPlayerMapPosition("player")
+			end
+			DBM.Arrow:ShowRunAway(x, y, 15, 5)
+		end
 	elseif targetname then
 		if uId then
 			local inRange = CheckInteractDistance(uId, 2)
