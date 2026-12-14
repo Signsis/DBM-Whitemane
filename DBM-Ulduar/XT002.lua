@@ -76,6 +76,11 @@ function mod:SPELL_CAST_START(args)
 	end
 end
 
+-- 2. Metoda wysy³aj¹ca odliczanie na /say
+function mod:YellGravity(msg)
+	SendChatMessage(msg, "SAY")
+end
+
 function mod:SPELL_AURA_APPLIED(args)
 	local spellId = args.spellId
 	if spellId == 62775 and args.auraType == "DEBUFF" then	-- Tympanic Tantrum
