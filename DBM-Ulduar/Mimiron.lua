@@ -72,6 +72,24 @@ local lastSpinUp = 0
 mod.vb.is_spinningUp = false
 local napalmShellTargets = {}
 
+local function NextFrostBombtimerbar(time)         -- to jest do koloru bara frost bomby
+    timerNextFrostBomb:Stop()
+    local timer = timerNextFrostBomb:Start(time)
+    if timer then
+        timer:SetText("Frost Bomb")
+        timer:SetColor({r = 0.25, g = 0.55, b = 1})    -- niebieski
+    end
+end
+
+local function TimerBombExplosiontimerbar(time)     -- to jest do koloru bara exploaion
+    timerBombExplosion:Stop()
+    local timer = timerBombExplosion:Start(time)
+    if timer then
+        timer:SetText("Explosion")
+        timer:SetColor({r = 0.25, g = 0.55, b = 1})
+    end
+end
+
 local function ResetRange(self)
 	if self.Options.RangeFrame then
 		DBM.RangeCheck:DisableBossMode()
@@ -130,7 +148,7 @@ local function NextPhase(self)
 			DBM.RangeCheck:Hide()
 		end
 		if self.vb.hardmode then
-            timerNextFrostBomb:Start(40.75)
+            NextFrostBombtimerbar(40.75)
             timerNextFlameSuppressantP2:Start(46.75)
         end
 	elseif self.vb.phase == 3 then
@@ -169,7 +187,7 @@ local function NextPhase(self)
 			DBM.BossHealth:AddBoss(33432, L.MobPhase1)
 		end
 		if self.vb.hardmode then
-            timerNextFrostBomb:Start(27.8)
+            NextFrostBombtimerbar(27.8)
         end
 	end
 end
@@ -242,7 +260,7 @@ function mod:SPELL_CAST_START(args)
 	elseif spellId == 64623 then	-- Frost Bomb
 		specWarnFrostBomb:Show()
 		specWarnFrostBomb:Play("bombsoon")
-		timerBombExplosion:Start()
+		TimerBombExplosiontimerbar(15)
 		timerNextFrostBomb:Start()
 	elseif spellId == 64383 or spellId == 9251164 then -- Self Repair (phase 4)
 		if spellId == 9251164 or self:IsDifficulty("heroic10", "heroic25") then
