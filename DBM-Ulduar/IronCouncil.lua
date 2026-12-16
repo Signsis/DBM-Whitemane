@@ -59,7 +59,7 @@ local specWarnRuneofShields		= mod:NewSpecialWarningDispel(62274, "MagicDispelle
 --local timerRuneofShields		= mod:NewBuffActiveTimer(15, 62274, nil, nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON)
 local timerRuneofShieldsCD		= mod:NewCDTimer(27, 62274, "Shield of Runes CD", nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON, true) -- 27-34 s, first 20 s
 local timerRuneofDeath			= mod:NewCDTimer(30, 63490, "Rune of Death CD", nil, nil, 3, nil, nil, true)
---local timerRuneofPowerCast		= mod:NewCastTimer(1.5, 61973, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON)  -- One log review (2022/07/05) - 60.0
+local timerRuneofPowerCast		= mod:NewCastTimer(1.5, 61973, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON)  -- One log review (2022/07/05) - 60.0
 local timerRuneofPowerCD		= mod:NewCDTimer(30, 61973, "Rune of Power CD", nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON, true)  -- One log review (2022/07/05) - 60.0
 local timerRuneofSummoning		= mod:NewCDTimer(20, 62273, nil, nil, nil, 1, nil, nil, true)
 
@@ -99,6 +99,15 @@ end
 local function timerRuneofPowertimerbar(time)
     timerRuneofPowerCD:Stop()
     local timer = timerRuneofPowerCD:Start(time)
+    if timer then
+        timer:SetText("Rune of Power CD")
+        timer:SetColor({r = 0.25, g = 0.55, b = 1})
+    end
+end
+
+local function TimerRuneofPowerCasttimerbar(time)     -- to jest do koloru bara Rune of Power cast
+    timerRuneofPowerCast:Stop()
+    local timer = timerRuneofPowerCast:Start(time)
     if timer then
         timer:SetText("Rune of Power")
         timer:SetColor({r = 0.25, g = 0.55, b = 1})
@@ -148,7 +157,7 @@ function mod:SPELL_CAST_START(args)
 		warnRuneofSummoning:Show()
 		timerRuneofSummoning:Start()
 	elseif spellId == 61973 then	-- Rune of Power (cast success not fired on Warmane, and not correct to check target after cast either)
-		--timerRuneofPowerCast:Start()
+		TimerRuneofPowerCasttimerbar(1.5)
 		timerRuneofPowertimerbar(30)
 	end
 end
@@ -264,7 +273,7 @@ function mod:UNIT_DIED(args)
 		timerRuneofPowerCD:Cancel()
 		timerRuneofShieldsCD:Cancel()
 		timerRuneofSummoning:Cancel()
-		--timerRuneofPowerCast:Cancel()
+		timerRuneofPowerCast:Cancel()
 	elseif cid == 32857 then	--Stormcaller Brundir
 		brundirAlive = false
 		timerOverload:Cancel()
