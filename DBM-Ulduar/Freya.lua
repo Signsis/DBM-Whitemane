@@ -141,13 +141,13 @@ function mod:SPELL_CAST_SUCCESS(args)
 		if self:AntiSpam(3, 1) and self:IsInCombat() then
 			specWarnNatureBombSummon:Cancel()
  			if self:IsHeroic() then
-				timerNextNatureBombSummon:Start(2.3)
-				timerNatureBombExplosion:Start(12.3)
-				specWarnNatureBombSummon:Schedule(2.3)
+				timerNextNatureBombSummon:Start(10)    -- by³o 2.3
+				timerNatureBombExplosion:Start(20)
+				specWarnNatureBombSummon:Schedule(10)
 			else
-				timerNextNatureBombSummon:Start(7)
-				timerNatureBombExplosion:Start(17.5)
-				specWarnNatureBombSummon:Schedule(7)
+				timerNextNatureBombSummon:Start(10)
+				timerNatureBombExplosion:Start(20)
+				specWarnNatureBombSummon:Schedule(10)
 			end
 		end
 	elseif args:IsSpellID(62451, 62865, 9251110, 9251124) and self:AntiSpam(5, 2) then -- Unstable Energy (Sun Beam)
