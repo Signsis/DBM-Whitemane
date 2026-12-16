@@ -26,11 +26,11 @@ local specWarnSonic		= mod:NewSpecialWarningMoveTo(64688, nil, nil, nil, 2, 2)
 
 local enrageTimer		= mod:NewBerserkTimer(600)
 local timerDefender		= mod:NewNextCountTimer(36, 64447, nil, nil, nil, 1) -- First timer is time for boss spellcast, afterwards is time to revive
---local timerFear			= mod:NewCastTimer(64386, nil, nil, nil, 4)
-local timerFearCD		= mod:NewCDTimer(38, 64386, "Terrifying Screech", nil, nil, 4, nil, nil, true) -- REVIEW! ~9s variance [27.7-36.3]. Added "Keep" arg (25m Frostmourne 2022/09/07 || 25m Lordaeron 2022/10/09 || 25m Lordaeron 2022/10/30) - 33.8, 34.3, 32.6 || 34.5, 36.3, 29.1 || 30.4, 28.9, 27.8, 32.4
-local timerSwarmCD		= mod:NewCDTimer(38, 64396, "Guardian Swarm", nil, nil, 1, nil, nil, true) -- REVIEW! ~4s variance? Added "Keep" arg (25m Frostmourne 2022/09/07 || 25m Lordaeron 2022/10/09) - 34.5, 32.3 || 31.8
-local timerSonicCD		= mod:NewCDTimer(30, 64688, "Sonic Screech", nil, nil, 2, nil, DBM_COMMON_L.DEADLY_ICON, true) -- REVIEW! ~10s variance [27.2-37.2]. Added "Keep" arg (10m Frostmourne 2022/08/09 || 25m Frostmourne 2022/09/07 || 25m Lordaeron 2022/10/09 || 25m Lordaeron 2022/10/30) - 28.7, 35.4, 37.2 || 30.8, 29.5 || 32.9, 33.4 || 35.1, 27.2, 31.3
---ocal timerSonic		= mod:NewCastTimer(64688, nil, nil, nil, 2)
+local timerFear			= mod:NewCastTimer(64386, nil, nil, nil, 4)
+local timerFearCD		= mod:NewCDTimer(38, 64386, "Terrifying Screech CD", nil, nil, 4, nil, nil, true) -- REVIEW! ~9s variance [27.7-36.3]. Added "Keep" arg (25m Frostmourne 2022/09/07 || 25m Lordaeron 2022/10/09 || 25m Lordaeron 2022/10/30) - 33.8, 34.3, 32.6 || 34.5, 36.3, 29.1 || 30.4, 28.9, 27.8, 32.4
+local timerSwarmCD		= mod:NewCDTimer(38, 64396, "Guardian Swarm CD", nil, nil, 1, nil, nil, true) -- REVIEW! ~4s variance? Added "Keep" arg (25m Frostmourne 2022/09/07 || 25m Lordaeron 2022/10/09) - 34.5, 32.3 || 31.8
+local timerSonicCD		= mod:NewCDTimer(30, 64688, "Sonic Screech CD", nil, nil, 2, nil, DBM_COMMON_L.DEADLY_ICON, true) -- REVIEW! ~10s variance [27.2-37.2]. Added "Keep" arg (10m Frostmourne 2022/08/09 || 25m Frostmourne 2022/09/07 || 25m Lordaeron 2022/10/09 || 25m Lordaeron 2022/10/30) - 28.7, 35.4, 37.2 || 30.8, 29.5 || 32.9, 33.4 || 35.1, 27.2, 31.3
+local timerSonic		= mod:NewCastTimer(64688, nil, nil, nil, 2)
 
 mod:GroupSpells(64447, 64455) -- Activate Feral Defender, Feral Essence
 
@@ -53,13 +53,13 @@ function mod:SPELL_CAST_START(args)
 	elseif args:IsSpellID(64386, 9251165) then -- Terrifying Screech
 		specWarnFear:Show()
 		specWarnFear:Play("fearsoon")
-		--timerFear:Start()
+		timerFear:Start()
 		timerFearCD:Start()
 		warnFearSoon:Schedule(33)
 	elseif args:IsSpellID(64688, 64422, 9251170, 9251179) then --Sonic Screech
 		specWarnSonic:Show(TANK)
 		specWarnSonic:Play("gathershare")
-		--timerSonic:Start()
+		timerSonic:Start()
 		timerSonicCD:Start()
 	end
 end

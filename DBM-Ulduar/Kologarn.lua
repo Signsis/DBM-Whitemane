@@ -42,7 +42,7 @@ local yellBeam					= mod:NewYell(63346)
 
 local timerCrunch10				= mod:NewTargetTimer(6, 63355)
 local timerNextSmash			= mod:NewCDTimer(16, 64003, nil, "Tank", nil, 5, nil, DBM_COMMON_L.TANK_ICON, true) -- the next arm attack comes 6 s after a smash, 10 s after a grip, 12 s after a shockwave, picked at random, never the same twice in a row
-local timerNextEyebeam			= mod:NewCDTimer(25, 63346, "Focused Eyebeam", nil, nil, 3) -- 25-30 s
+local timerNextEyebeam			= mod:NewCDTimer(25, 63346, "Focused Eyebeam CD", nil, nil, 3) -- 25-30 s
 
 mod:AddSetIconOption("SetIconOnEyebeamTarget", 63346, true, false, {8})
 
@@ -50,14 +50,14 @@ mod:AddSetIconOption("SetIconOnEyebeamTarget", 63346, true, false, {8})
 mod:AddTimerLine(L.Health_Right_Arm)
 local warnGrip					= mod:NewTargetNoFilterAnnounce(64292, 2)
 
-local timerNextGrip				= mod:NewCDTimer(16, 62166, "Stone Grip", nil, nil, 3, nil, nil, true) -- 16 s at the earliest
+local timerNextGrip				= mod:NewCDTimer(16, 62166, "Stone Grip CD", nil, nil, 3, nil, nil, true) -- 16 s at the earliest
 local timerRespawnRightArm		= mod:NewTimer(45, "timerRightArm", nil, nil, nil, 1)
 
 mod:AddSetIconOption("SetIconOnGripTarget", 64292, true, false, {7, 6, 5})
 
 -- Left Arm
 mod:AddTimerLine(L.Health_Left_Arm)
-local timerNextShockwave		= mod:NewCDTimer(18, 63982, "Shockwave", nil, nil, 2, nil, nil, true) -- 18 s at the earliest
+local timerNextShockwave		= mod:NewCDTimer(18, 63982, "Shockwave CD", nil, nil, 2, nil, nil, true) -- 18 s at the earliest
 local timerRespawnLeftArm		= mod:NewTimer(45, "timerLeftArm", nil, nil, nil, 1)
 
 -- 5/23 00:33:48.648  SPELL_AURA_APPLIED,0x0000000000000000,nil,0x80000000,0x0480000001860FAC,"Hâzzad",0x4000512,63355,"Crunch Armor",0x1,DEBUFF

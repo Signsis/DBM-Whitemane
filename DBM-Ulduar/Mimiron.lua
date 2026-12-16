@@ -42,21 +42,21 @@ local timerP1					= mod:NewTimer(8, "TimeToPhase1", nil, nil, nil, 6)
 local timerP1toP2				= mod:NewTimer(39.75, "TimeToPhase2", nil, nil, nil, 6)
 local timerP2toP3				= mod:NewTimer(17, "TimeToPhase3", nil, nil, nil, 6)
 local timerP3toP4				= mod:NewTimer(27, "TimeToPhase4", nil, nil, nil, 6)
-local timerProximityMines		= mod:NewCDTimer(30, 63027, "Proximity Mines", nil, nil, 3, nil, nil, true)
---local timerShockBlast			= mod:NewCastTimer(4, 63631, nil, nil, nil, 2)
+local timerProximityMines		= mod:NewCDTimer(30, 63027, "Proximity Mines CD", nil, nil, 3, nil, nil, true)
+local timerShockBlast			= mod:NewCastTimer(4, 63631, nil, nil, nil, 2)
 local timerRocketStrikeCD		= mod:NewCDTimer(25, 63036, nil, nil, nil, 3)
 local timerSpinUp				= mod:NewCastTimer(4, 63414, nil, nil, nil, 3, nil, DBM_CORE_L.DEADLY_ICON)
 local timerDarkGlareCast		= mod:NewCastTimer(10, 63274, nil, nil, nil, 3, nil, DBM_CORE_L.DEADLY_ICON)
 local timerNextDarkGlare		= mod:NewNextTimer(31.5, 63414, nil, nil, nil, 3, nil, DBM_CORE_L.DEADLY_ICON)
-local timerNextShockblast		= mod:NewNextTimer(30, 63631, "Shock Blast", nil, nil, 2, nil, nil, true)
+local timerNextShockblast		= mod:NewNextTimer(30, 63631, "Shock Blast CD", nil, nil, 2, nil, nil, true)
 local timerPlasmaBlastCD		= mod:NewCDTimer(45, 64529, nil, "Tank|Healer", 2, 5)
 local timerShell				= mod:NewBuffActiveTimer(6, 63666, nil, "Healer", 2, 5, nil, DBM_CORE_L.HEALER_ICON)
-local timerNextFlameSuppressant	= mod:NewNextTimer(60, 64570, "Flame Suppressant", nil, nil, 3)
-local timerNextFlameSuppressantP2	= mod:NewCDTimer(5, 65192, "Flame Suppressant", nil, nil, 3, nil, nil, true) -- 5-15
-local timerNextFlames			= mod:NewNextTimer(30, 64566, "Flames", nil, nil, nil, nil, nil, true)
-local timerNextFrostBomb		= mod:NewCDTimer(30, 64623, "Frost Bomb", nil, nil, 3, nil, DBM_CORE_L.HEROIC_ICON, true) -- 30-35
+local timerNextFlameSuppressant	= mod:NewNextTimer(60, 64570, "Flame Suppressant CD", nil, nil, 3)
+local timerNextFlameSuppressantP2	= mod:NewCDTimer(5, 65192, "Flame Suppressant CD", nil, nil, 3, nil, nil, true) -- 5-15
+local timerNextFlames			= mod:NewNextTimer(30, 64566, "Flames CD", nil, nil, nil, nil, nil, true)
+local timerNextFrostBomb		= mod:NewCDTimer(30, 64623, "Frost Bomb CD", nil, nil, 3, nil, DBM_CORE_L.HEROIC_ICON, true) -- 30-35
 local timerBombExplosion		= mod:NewCastTimer(15, 65333, nil, nil, nil, 3)
-local timerBombBotSpawn			= mod:NewCDTimer(15, 63811, "Bomb Bot", nil, nil, nil, nil, nil, true)
+local timerBombBotSpawn			= mod:NewCDTimer(15, 63811, "Bomb Bot CD", nil, nil, nil, nil, nil, true)
 local timerSelfRepair			= mod:NewCastSourceTimer(15, 64383, nil, nil, nil, 7, nil, DBM_COMMON_L.IMPORTANT_ICON)
 
 mod:AddBoolOption("AutoChangeLootToFFA", true)
@@ -76,7 +76,7 @@ local function NextFrostBombtimerbar(time)         -- to jest do koloru bara fro
     timerNextFrostBomb:Stop()
     local timer = timerNextFrostBomb:Start(time)
     if timer then
-        timer:SetText("Frost Bomb")
+        timer:SetText("Frost Bomb CD")
         timer:SetColor({r = 0.25, g = 0.55, b = 1})    -- niebieski
     end
 end
@@ -243,7 +243,7 @@ function mod:SPELL_CAST_START(args)
 	if spellId == 63631 then -- Shock Blast
 		specWarnShockBlast:Show()
 		specWarnShockBlast:Play("runout")
-		--timerShockBlast:Start()
+		timerShockBlast:Start()
 		timerNextShockblast:Start()
 		timerProximityMines:Start(10)
 		if self.Options.RangeFrame then

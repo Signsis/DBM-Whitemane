@@ -29,21 +29,21 @@ local specWarnLightningShock		= mod:NewSpecialWarningMove(62017, nil, nil, nil, 
 local specWarnUnbalancingStrikeSelf	= mod:NewSpecialWarningDefensive(62130, nil, nil, nil, 1, 2)
 local specWarnUnbalancingStrike		= mod:NewSpecialWarningTaunt(62130, nil, nil, nil, 1, 2)
 
---local timerStormhammerCast			= mod:NewCastTimer(2, 62042, nil, nil, nil, 3)
-local timerStormhammerCD			= mod:NewCDTimer(16, 62042, "Stormhammer", nil, nil, 3, nil, nil, true)
-local timerChargeOrbCD				= mod:NewNextTimer(16, 62016, "Charge Orb", nil, nil, 3, nil, nil, true)
+local timerStormhammerCast			= mod:NewCastTimer(2, 62042, nil, nil, nil, 3)
+local timerStormhammerCD			= mod:NewCDTimer(16, 62042, "Stormhammer CD", nil, nil, 3, nil, nil, true)
+local timerChargeOrbCD				= mod:NewNextTimer(16, 62016, "Charge Orb CD", nil, nil, 3, nil, nil, true)
 
 mod:AddBoolOption("AnnounceFails", false, "announce")
 
 local enrageTimer					= mod:NewBerserkTimer(320)
 local timerStormhammer				= mod:NewBuffActiveTimer(16, 62042, nil, nil, nil, 3)--Cast timer? Review if i ever do this boss again.
-local timerLightningCharge	 		= mod:NewCDTimer(13, 62466, "Lightning Charge", nil, nil, 3, nil, nil, true)
+local timerLightningCharge	 		= mod:NewCDTimer(13, 62466, "Lightning Charge CD", nil, nil, 3, nil, nil, true)
 local timerUnbalancingStrike		= mod:NewCDTimer(15, 62130, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON, true)
 local timerHardmode					= mod:NewTimer(170, "TimerHardmode", 62042)
-local timerFrostNova				= mod:NewNextTimer(20, 62605, "Frost Nova", nil, nil, nil, nil, nil, true)
+local timerFrostNova				= mod:NewNextTimer(20, 62605, "Frost Nova CD", nil, nil, nil, nil, nil, true)
 local timerFrostNovaCast			= mod:NewCastTimer(2.5, 62605)
-local timerChainLightning			= mod:NewNextTimer(15, 64390, "Chain Lightning", nil, nil, nil, nil, nil, true)
-local timerFBVolley					= mod:NewCDTimer(13, 62604, "Frostbolt Volley", nil, nil, nil, nil, nil, true)
+local timerChainLightning			= mod:NewNextTimer(15, 64390, "Chain Lightning CD", nil, nil, nil, nil, nil, true)
+local timerFBVolley					= mod:NewCDTimer(13, 62604, "Frostbolt Volley CD", nil, nil, nil, nil, nil, true)
 
 mod:AddRangeFrameOption("8")
 mod:AddSetIconOption("SetIconOnRunic", 62527, false, false, {7})
@@ -88,7 +88,7 @@ end
 function mod:SPELL_CAST_START(args)
 	local spellId = args.spellId
 	if spellId == 62042 then
-		--timerStormhammerCast:Start()
+		timerStormhammerCast:Start()
 		timerStormhammerCD:Start()
 	elseif spellId == 62016 then
 		timerChargeOrbCD:Start()

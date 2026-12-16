@@ -21,11 +21,11 @@ local specWarnFlameJetsCast		= mod:NewSpecialWarningCast(63472, "SpellCaster", n
 local specWarnFlameBrittle		= mod:NewSpecialWarningSwitch(62382, "Dps", nil, nil, 1, 2)
 
 local timerFlameJetsCast		= mod:NewCastTimer(2.7, 63472, nil, nil, nil, 5, nil, DBM_COMMON_L.IMPORTANT_ICON)
-local timerFlameJetsCooldown	= mod:NewCDTimer(25, 63472, "Flame Jets", nil, nil, 2, nil, DBM_COMMON_L.IMPORTANT_ICON, true) -- 10/25 diff. ~3s variance. Transcriptor snippet below. Added "keep" arg
+local timerFlameJetsCooldown	= mod:NewCDTimer(25, 63472, "Flame Jets CD", nil, nil, 2, nil, DBM_COMMON_L.IMPORTANT_ICON, true) -- 10/25 diff. ~3s variance. Transcriptor snippet below. Added "keep" arg
 local timerActivateConstruct	= mod:NewCDCountTimer(40, 62488, nil, nil, nil, 1, nil, nil, true) -- 10/25 diff. ~6s variance. Transcriptor snippet below. Added "keep" arg
 --[[ local timerScorchCast			= mod:NewCastTimer(3, 63473) ]]
-local timerScorchCooldown		= mod:NewCDTimer(20, 63473, "Scorch", nil, nil, 5, nil, nil, true)
-local timerSlagPotCD			= mod:NewCDTimer(24, 63477, "Slag Pot", nil, nil, 3, nil, nil, true)
+local timerScorchCooldown		= mod:NewCDTimer(20, 63473, "Scorch CD", nil, nil, 5, nil, nil, true)
+local timerSlagPotCD			= mod:NewCDTimer(24, 63477, "Slag Pot CD", nil, nil, 3, nil, nil, true)
 local timerSlagPot				= mod:NewTargetTimer(10, 63477, nil, nil, nil, 3, nil, DBM_COMMON_L.DEADLY_ICON)
 local timerAchieve				= mod:NewAchievementTimer(240, 2930)
 

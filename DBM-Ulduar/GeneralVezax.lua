@@ -36,9 +36,9 @@ local timerSearingFlamesCD		= mod:NewCDTimer(6, 62661, nil, "HasInterrupt", nil,
 local timerSurgeofDarkness		= mod:NewBuffActiveTimer(10, 62662, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON)
 local timerNextSurgeofDarkness	= mod:NewCDTimer(63, 62662, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON, true)
 local timerSaroniteVapors		= mod:NewNextCountTimer(30, 63322, nil, nil, nil, 5)
-local timerShadowCrashCD		= mod:NewCDTimer(8, 62660, "Shadow Crash", "Ranged", nil, 3, nil, nil, true)
+local timerShadowCrashCD		= mod:NewCDTimer(8, 62660, "Shadow Crash CD", "Ranged", nil, 3, nil, nil, true)
 local timerLifeLeech			= mod:NewTargetTimer(10, 63276, nil, false, 2, 3)
-local timerLifeLeechCD			= mod:NewCDTimer(40, 63276, "Mark of the Faceless", nil, nil, 3, nil, nil, true)
+local timerLifeLeechCD			= mod:NewCDTimer(40, 63276, "Mark of the Faceless CD", nil, nil, 3, nil, nil, true)
 local timerHardmode				= mod:NewTimer(188, "hardmodeSpawn", nil, nil, nil, 1)
 
 mod:AddSetIconOption("SetIconOnShadowCrash", 62660, true, false, {8})

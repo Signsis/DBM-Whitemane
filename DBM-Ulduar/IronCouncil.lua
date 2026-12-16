@@ -41,7 +41,7 @@ local timerLightningWhirl		= mod:NewCastTimer(5, 63483, nil, nil, nil, 4, nil, D
 local timerLightningWhirlCD		= mod:NewCDTimer(10, 63483, nil, nil, nil, nil, nil, nil, true)
 local timerLightningTendrils	= mod:NewBuffActiveTimer(16, 63486, nil, nil, nil, 6)
 local timerLightningTendrilsCD	= mod:NewCDTimer(53, 63486, nil, nil, nil, 6) -- first 15-16 s after the second kill, then 35 s plus the 18 s the flight pushes it back
-local timerChainLightningCD		= mod:NewCDTimer(9, 64215, nil, false, nil, 3) -- 9-17 s
+local timerChainLightningCD		= mod:NewCDTimer(9, 64215, nil, false, nil, 3, nil, nil, true) -- 9-17 s
 mod:AddBoolOption("AlwaysWarnOnOverload", false, "announce", nil, nil, nil, 63481)
 
 -- Runemaster Molgeim
@@ -57,10 +57,10 @@ local specwarnRuneofDeath		= mod:NewSpecialWarningMove(63490, nil, nil, nil, 1, 
 local specWarnRuneofShields		= mod:NewSpecialWarningDispel(62274, "MagicDispeller", nil, nil, 1, 2)
 
 --local timerRuneofShields		= mod:NewBuffActiveTimer(15, 62274, nil, nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON)
-local timerRuneofShieldsCD		= mod:NewCDTimer(27, 62274, "Shield of Runes", nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON, true) -- 27-34 s, first 20 s
-local timerRuneofDeath			= mod:NewCDTimer(30, 63490, "Rune of Death", nil, nil, 3, nil, nil, true)
+local timerRuneofShieldsCD		= mod:NewCDTimer(27, 62274, "Shield of Runes CD", nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON, true) -- 27-34 s, first 20 s
+local timerRuneofDeath			= mod:NewCDTimer(30, 63490, "Rune of Death CD", nil, nil, 3, nil, nil, true)
 --local timerRuneofPowerCast		= mod:NewCastTimer(1.5, 61973, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON)  -- One log review (2022/07/05) - 60.0
-local timerRuneofPowerCD		= mod:NewCDTimer(30, 61973, "Rune of Power", nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON, true)  -- One log review (2022/07/05) - 60.0
+local timerRuneofPowerCD		= mod:NewCDTimer(30, 61973, "Rune of Power CD", nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON, true)  -- One log review (2022/07/05) - 60.0
 local timerRuneofSummoning		= mod:NewCDTimer(20, 62273, nil, nil, nil, 1, nil, nil, true)
 
 -- Steelbreaker
