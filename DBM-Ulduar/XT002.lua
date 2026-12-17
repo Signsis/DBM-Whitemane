@@ -7,6 +7,10 @@ mod:SetUsedIcons(1, 2)
 
 mod:RegisterCombat("combat")
 
+mod:RegisterEvents(
+	"CHAT_MSG_MONSTER_YELL"
+)
+
 mod:RegisterEventsInCombat(
 	"SPELL_CAST_START 62776 9251120",
 	"SPELL_AURA_APPLIED 62775 63018 65121 63024 64234 63849 9251133 9251160",
@@ -42,6 +46,7 @@ local timerGravityBomb				= mod:NewTargetTimer(9, 64234, nil, nil, nil, 3)
 
 mod:AddSetIconOption("SetIconOnLightBombTarget", 65121, true, true, {1})
 mod:AddSetIconOption("SetIconOnGravityBombTarget", 64234, true, true, {2})
+local XT002_YELL_PULL = "New toys? For me? I promise I won't break them this time!"
 
 -- Stage Two
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(2))
@@ -52,13 +57,7 @@ mod:AddTimerLine(DBM_COMMON_L.HEROIC_ICON..DBM_CORE_L.HARD_MODE)
 local specWarnConsumption			= mod:NewSpecialWarningGTFO(64206, nil, nil, nil, 1, 8)--Hard mode void zone dropped by Gravity Bomb
 
 function mod:OnCombatStart(delay)
-	self:SetStage(1)
-	enrageTimer:Start(-delay)
-	timerAchieve:Start()
-	timerTympanicTantrumCD:Start(60-delay)
-	if self.Options.RangeFrame then
-		DBM.RangeCheck:Show(12)
-	end
+
 end
 
 function mod:OnCombatEnd()
@@ -157,3 +156,16 @@ function mod:SPELL_DAMAGE(_, _, _, destGUID, _, _, spellId)
 	end
 end
 mod.SPELL_MISSED = mod.SPELL_DAMAGE
+
+function mod:CHAT_MSG_MONSTER_YELL(msg, sender)
+	if not msg then return end
+	if sender == "XT-002 Deconstructor" and msg:find(XT002_YELL_PULL, 1, true) then
+		self:SetStage(1)
+		enrageTimer:Start()
+		timerAchieve:Start()
+		timerTympanicTantrumCD:Start(60)
+		if self.Options.RangeFrame then
+			DBM.RangeCheck:Show(12)
+		end
+	end
+end
