@@ -25,6 +25,7 @@ local timerAchieve					= mod:NewAchievementTimer(205, 2937)
 
 mod:AddRangeFrameOption(12, nil, true)
 mod:AddBoolOption("YellGravityBombCountdown", true, "announce")
+local tantrumCount = 0
 
 -- Stage One
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(1))
@@ -39,7 +40,7 @@ local yellGravityBomb				= mod:NewYell(64234)
 
 local timerTympanicTantrumCast		= mod:NewCastTimer(2, 62776)
 local timerTympanicTantrum			= mod:NewBuffActiveTimer(7, 62776, nil, nil, nil, 5, nil, DBM_COMMON_L.HEALER_ICON)
-local timerTympanicTantrumCD		= mod:NewCDTimer(60, 62776, "Tympanic Tantrum CD", nil, nil, 2, nil, DBM_COMMON_L.HEALER_ICON, true, 3) -- S3 FM Log review 2022/07/17 - " Tympanic Tantrum-62776-npc:33293 = pull:60.0/Stage 1/60.0, Stage 2/6.6, Stage 1/29.0, 35.9/64.9/71.5, 60.0, 60.0, 60.0, 60.1, 60.0", -- [1]
+local timerTympanicTantrumCD		= mod:NewCDTimer(60, 62776, "Tympanic Tantrum", nil, nil, 2, nil, DBM_COMMON_L.HEALER_ICON, true, 3) -- S3 FM Log review 2022/07/17 - " Tympanic Tantrum-62776-npc:33293 = pull:60.0/Stage 1/60.0, Stage 2/6.6, Stage 1/29.0, 35.9/64.9/71.5, 60.0, 60.0, 60.0, 60.1, 60.0", -- [1]
 
 local timerLightBomb				= mod:NewTargetTimer(9, 65121, nil, nil, nil, 3)
 local timerGravityBomb				= mod:NewTargetTimer(9, 64234, nil, nil, nil, 3)
@@ -66,17 +67,24 @@ function mod:OnCombatEnd()
 	end
 end
 
+local function StartTantrumTimer(time, count)
+    local timer = timerTympanicTantrumCD:Start(time)
+    if timer then
+        timer:SetText("Tympanic Tantrum (|cff0080ff" .. count .. "|r)")
+    end
+end
+
 function mod:SPELL_CAST_START(args)
 	if args:IsSpellID(62776, 9251120) then					-- Tympanic Tantrum (aoe damage + daze)
+		tantrumCount = tantrumCount + 1
 		specWarnTympanicTantrum:Show()
 		specWarnTympanicTantrum:Play("aesoon")
 		timerTympanicTantrumCast:Start()
-		timerTympanicTantrumCD:Start()
+		StartTantrumTimer(60, tantrumCount)
 	end
 end
 
--- 2. Metoda wysy³aj¹ca odliczanie na /say
-function mod:YellGravity(msg)
+function mod:YellGravity(msg)           -- Metoda wysy³aj¹ca odliczanie na /say
 	SendChatMessage(msg, "SAY")
 end
 
@@ -145,7 +153,7 @@ function mod:SPELL_AURA_REMOVED(args)
 	elseif args.spellId == 63849 then	-- Exposed Heart
 		self:SetStage(1)
 		timerHeart:Stop()
-		timerTympanicTantrumCD:Start(64) -- REVIEW! Variance? (S3 FM Log review 2022/07/17 || 25m Lordearon 2022/10/10) -- 35.9 || 35.6
+		StartTantrumTimer(64, tantrumCount)
 	end
 end
 
@@ -161,9 +169,10 @@ function mod:CHAT_MSG_MONSTER_YELL(msg, sender)
 	if not msg then return end
 	if sender == "XT-002 Deconstructor" and msg:find(XT002_YELL_PULL, 1, true) then
 		self:SetStage(1)
+		tantrumCount = 1
 		enrageTimer:Start()
 		timerAchieve:Start()
-		timerTympanicTantrumCD:Start(60)
+		StartTantrumTimer(60, tantrumCount)
 		if self.Options.RangeFrame then
 			DBM.RangeCheck:Show(12)
 		end
