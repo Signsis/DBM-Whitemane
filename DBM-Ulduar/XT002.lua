@@ -165,9 +165,9 @@ function mod:SPELL_DAMAGE(_, _, _, destGUID, _, _, spellId)
 end
 mod.SPELL_MISSED = mod.SPELL_DAMAGE
 
-function mod:CHAT_MSG_MONSTER_YELL(msg, sender)
+function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if not msg then return end
-	if sender == "XT-002 Deconstructor" and msg:find(XT002_YELL_PULL, 1, true) then
+	if msg:find(XT002_YELL_PULL, 1, true) then
 		self:SetStage(1)
 		tantrumCount = 1
 		enrageTimer:Start()
