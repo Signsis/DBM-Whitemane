@@ -178,3 +178,16 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 		end
 	end
 end
+
+if RaidBossEmoteFrame then
+    local originalOnEvent = RaidBossEmoteFrame:GetScript("OnEvent")
+    RaidBossEmoteFrame:SetScript("OnEvent", function(self, event, msg, ...)
+        if mod:IsInCombat() and msg:find("cause the earth to quake") then
+            return
+        end
+        
+        if originalOnEvent then
+            originalOnEvent(self, event, msg, ...)
+        end
+    end)
+end
