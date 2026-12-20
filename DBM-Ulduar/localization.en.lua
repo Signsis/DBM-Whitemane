@@ -90,6 +90,11 @@ L:SetGeneralLocalization({
 	name = "XT-002 Deconstructor"
 })
 
+L:SetOptionLocalization({
+	YellGravityBombCountdown = "Countdown when affected by Gravity Bomb"
+})
+
+
 --------------------
 --  Iron Council  --
 --------------------

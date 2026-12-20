@@ -24,7 +24,7 @@ local enrageTimer					= mod:NewBerserkTimer(600)
 local timerAchieve					= mod:NewAchievementTimer(205, 2937)
 
 mod:AddRangeFrameOption(12, nil, true)
-mod:AddBoolOption("YellGravityBombCountdown", true, "announce")
+mod:AddBoolOption("YellGravityBombCountdown", true, "announce", nil, nil, nil, 64234)    
 local tantrumCount = 0
 
 -- Stage One
