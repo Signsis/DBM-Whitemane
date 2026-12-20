@@ -262,7 +262,7 @@ function mod:SPELL_CAST_START(args)
 		specWarnFrostBomb:Show()
 		specWarnFrostBomb:Play("bombsoon")
 		TimerBombExplosiontimerbar(15)
-		timerNextFrostBomb:Start()
+		NextFrostBombtimerbar(30)
 	elseif spellId == 64383 or spellId == 9251164 then -- Self Repair (phase 4)
 		if spellId == 9251164 or self:IsDifficulty("heroic10", "heroic25") then
 			timerSelfRepair:Start(10, args.sourceName)
