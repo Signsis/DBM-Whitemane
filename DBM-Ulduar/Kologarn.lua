@@ -19,7 +19,8 @@ mod:RegisterEventsInCombat(
 	"CHAT_MSG_RAID_BOSS_EMOTE",
 	"CHAT_MSG_MONSTER_YELL",
 	"UNIT_SPELLCAST_SUCCEEDED boss1",
-	"CHAT_MSG_RAID_BOSS_WHISPER"
+	"CHAT_MSG_RAID_BOSS_WHISPER",
+	"CHAT_MSG_SAY"
 )
 
 mod:SetBossHealthInfo(
@@ -42,7 +43,7 @@ local yellBeam					= mod:NewYell(63346)
 
 local timerCrunch10				= mod:NewTargetTimer(6, 63355)
 local timerNextSmash			= mod:NewCDTimer(16, 64003, nil, "Tank", nil, 5, nil, DBM_COMMON_L.TANK_ICON, true) -- the next arm attack comes 6 s after a smash, 10 s after a grip, 12 s after a shockwave, picked at random, never the same twice in a row
-local timerNextEyebeam			= mod:NewCDTimer(25, 63346, "Focused Eyebeam CD", nil, nil, 3) -- 25-30 s
+local timerNextEyebeam			= mod:NewCDTimer(25, 63346, "Focused Eyebeam CD", nil, nil, 3, nil, nil, true) -- 25-30 s
 
 mod:AddSetIconOption("SetIconOnEyebeamTarget", 63346, true, false, {8})
 
@@ -247,5 +248,14 @@ mod.SPELL_MISSED = mod.SPELL_DAMAGE
 function mod:UNIT_SPELLCAST_SUCCEEDED(_, spellName)
 	if spellName == GetSpellInfo(63726) then -- Pacify Self (End Combat, since there isn't a UNIT_DIED for OnMobKill to run)
 		DBM:EndCombat(self)
+	end
+end
+
+function mod:CHAT_MSG_SAY(msg)
+	if not mod:IsInCombat() then return end
+	if type(msg) == "string" and msg:find("Focused Eyebeam on", 1, true) then
+		if self:AntiSpam(5, "eyebeam_say") then
+			timerNextEyebeam:Start()
+		end
 	end
 end
