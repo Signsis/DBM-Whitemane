@@ -33,7 +33,7 @@ local specWarnAnimus			= mod:NewSpecialWarningSwitch(63145, nil, nil, nil, 1, 2)
 local timerEnrage				= mod:NewBerserkTimer(600)
 local timerSearingFlamesCast	= mod:NewCastTimer(2, 62661)
 local timerSearingFlamesCD		= mod:NewCDTimer(6, 62661, nil, "HasInterrupt", nil, 2, nil, nil, true)
-local timerSurgeofDarkness		= mod:NewBuffActiveTimer(10, 62662, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON)
+local timerSurgeofDarkness		= mod:NewBuffActiveTimer(10, 62662, nil, nil, nil, 5, nil, DBM_CORE_L.TANK_ICON)
 local timerNextSurgeofDarkness	= mod:NewCDTimer(63, 62662, nil, "Tank", nil, 5, nil, DBM_CORE_L.TANK_ICON, true)
 local timerSaroniteVapors		= mod:NewNextCountTimer(30, 63322, nil, nil, nil, 5)
 local timerShadowCrashCD		= mod:NewCDTimer(8, 62660, "Shadow Crash CD", "Ranged", nil, 3, nil, nil, true)
@@ -47,6 +47,22 @@ mod:AddBoolOption("CrashArrow")
 
 mod.vb.interruptCount = 0
 mod.vb.vaporsCount = 0
+
+local surgeCount = 0
+
+local function StartVaporsTimer(time, count)
+	local timer = timerSaroniteVapors:Start(time, count)
+	if timer then
+		timer:SetText("Saronite Vapors (|cffffffff" .. count .. "|r)")
+	end
+end
+
+local function StartSurgeTimer(time, count)
+    local timer = timerNextSurgeofDarkness:Start(time)
+    if timer then
+        timer:SetText("Surge of Darkness (|cffffffff" .. count .. "|r)")
+    end
+end
 
 function mod:ShadowCrashTarget(targetname, uId)
 	if not targetname then return end
@@ -89,16 +105,17 @@ end
 function mod:OnCombatStart(delay)
 	self.vb.interruptCount = 0
 	self.vb.vaporsCount = 0
+	surgeCount = 1
 	timerShadowCrashCD:Start(13-delay)
 	timerLifeLeechCD:Start(20-delay)
-	timerSaroniteVapors:Start(30-delay, 1)
+	StartVaporsTimer(30-delay, 1)
 	timerEnrage:Start(-delay)
 	if self:IsHeroic() then
 		timerHardmode:Start(248-delay)
 	else
 		timerHardmode:Start(188-delay)
 	end
-	timerNextSurgeofDarkness:Start(-delay)
+	StartSurgeTimer(63, surgeCount)
 end
 
 function mod:SPELL_CAST_START(args)
@@ -123,12 +140,13 @@ function mod:SPELL_CAST_START(args)
 			specWarnSurgeDarkness:Show()
 			specWarnSurgeDarkness:Play("defensive")
 		end
-		timerNextSurgeofDarkness:Start()
+		surgeCount = surgeCount + 1
+		StartSurgeTimer(63, surgeCount)
 	end
 end
 
 function mod:SPELL_INTERRUPT(args)
-	if args.spellId == 62661 then
+	if args.extraSpellId == 62661 then
 		timerSearingFlamesCast:Stop()
 	end
 end
@@ -181,7 +199,7 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(emote)
 		self.vb.vaporsCount = self.vb.vaporsCount + 1
 		warnSaroniteVapor:Show(self.vb.vaporsCount)
 		if self.vb.vaporsCount < 6 then
-			timerSaroniteVapors:Start(nil, self.vb.vaporsCount+1)
+			StartVaporsTimer(30, self.vb.vaporsCount + 1)
 		end
 	end
 end
