@@ -70,7 +70,7 @@ end
 local function StartTantrumTimer(time, count)
     local timer = timerTympanicTantrumCD:Start(time)
     if timer then
-        timer:SetText("Tympanic Tantrum (|cff0080ff" .. count .. "|r)")
+        timer:SetText("Tympanic Tantrum (|cffffffff" .. count .. "|r)")
     end
 end
 
