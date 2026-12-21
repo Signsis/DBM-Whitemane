@@ -10,7 +10,7 @@ mod:RegisterCombat("combat")
 mod:RegisterEventsInCombat(
 	"SPELL_CAST_START 61920 63479 61879 61903 63493 62274 63489 62273 61973 9251101 9251141 9251215",
 	"SPELL_CAST_SUCCESS 63490 62269 61869 63481 9251106 9251143",
-	"SPELL_AURA_APPLIED 62269 63490 62277 63967 64637 61888 63486 61887 61912 63494 63483 61915 9251106 9251143 9251102",
+	"SPELL_AURA_APPLIED 62269 63490 62277 63967 64637 61888 63486 61887 61912 63494 63483 61915 9251106 9251143 9251102 61903 63493",
 	"SPELL_AURA_REMOVED 64637 61888 63483 61915 61912 63494 9251102",
 	"UNIT_DIED"
 )
@@ -25,6 +25,7 @@ mod:SetBossHealthInfo(
 local enrageTimer				= mod:NewBerserkTimer(600)
 
 mod:AddRangeFrameOption(20, nil, true)
+local greenCount = 0
 
 -- Stormcaller Brundir
 -- High Voltage ... 63498
@@ -58,7 +59,7 @@ local specWarnRuneofShields		= mod:NewSpecialWarningDispel(62274, "MagicDispelle
 
 --local timerRuneofShields		= mod:NewBuffActiveTimer(15, 62274, nil, nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON)
 local timerRuneofShieldsCD		= mod:NewCDTimer(27, 62274, "Shield of Runes CD", nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON, true) -- 27-34 s, first 20 s
-local timerRuneofDeath			= mod:NewCDTimer(30, 63490, "Rune of Death CD", nil, nil, 3, nil, nil, true)
+local timerRuneofDeath			= mod:NewCDTimer(30, 63490, "Rune of Death", nil, nil, 3, nil, nil, true)
 local timerRuneofPowerCast		= mod:NewCastTimer(1.5, 61973, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON)  -- One log review (2022/07/05) - 60.0
 local timerRuneofPowerCD		= mod:NewCDTimer(30, 61973, "Rune of Power CD", nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON, true)  -- One log review (2022/07/05) - 60.0
 local timerRuneofSummoning		= mod:NewCDTimer(20, 62273, nil, nil, nil, 1, nil, nil, true)
@@ -72,7 +73,7 @@ local warnStaticDisruption		= mod:NewTargetAnnounce(63494, 3)
 
 local timerOverwhelmingPower	= mod:NewTargetTimer(25, 61888, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON..DBM_COMMON_L.DEADLY_ICON, nil, 3)
 local timerFusionPunchCast		= mod:NewCastTimer(3, 61903, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON..DBM_COMMON_L.MAGIC_ICON)
---local timerFusionPunchActive	= mod:NewTargetTimer(4, 61903, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON..DBM_COMMON_L.MAGIC_ICON)
+local timerFusionPunchActive	= mod:NewTargetTimer(4, 61903, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON..DBM_COMMON_L.MAGIC_ICON)
 local timerFusionPunchCD		= mod:NewCDTimer(15, 61903, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON..DBM_COMMON_L.MAGIC_ICON, true) -- 15-20 s
 local timerStaticDisruptionCD	= mod:NewCDTimer(10, 61912, nil, nil, nil, 3, nil, nil, true) -- 10-12 s, first 20 s after the first kill
 mod:AddSetIconOption("SetIconOnOverwhelmingPower", 61888, false, false, {8})
@@ -89,6 +90,13 @@ mod.vb.disruptIcon = 7
 local runemasterAlive = true
 local brundirAlive = true
 local steelbreakerAlive = true
+
+local function StartGreenRuneTimer(time, count)
+    local timer = timerRuneofDeath:Start(time)
+    if timer then
+        timer:SetText("Rune of Death (|cffffffff" .. count .. "|r)")
+    end
+end
 
 local function ResetRange(self)
 	if self.Options.RangeFrame then
@@ -116,6 +124,7 @@ end
 
 function mod:OnCombatStart(delay)
 	enrageTimer:Start(-delay)
+	greenCount = 1
 	timerFusionPunchCD:Start(15-delay)
 	timerRuneofShieldsCD:Start(20-delay)
 	timerRuneofPowertimerbar(30-delay)
@@ -165,7 +174,8 @@ end
 function mod:SPELL_CAST_SUCCESS(args)
 	if args:IsSpellID(63490, 62269, 9251106, 9251143) then		-- Rune of Death
 		warnRuneofDeath:Show()
-		timerRuneofDeath:Start()
+		greenCount = greenCount + 1
+		StartGreenRuneTimer(30, greenCount)
 		warnRuneofDeathIn10Sec:Schedule(20)
 	elseif args:IsSpellID(61869, 63481) then	-- Overload
 		timerOverload:Start()
@@ -186,9 +196,9 @@ function mod:SPELL_CAST_SUCCESS(args)
 end
 
 function mod:SPELL_AURA_APPLIED(args)
-	--if args:IsSpellID(61903, 63493) then		-- Fusion Punch
-	--	timerFusionPunchActive:Start(args.destName)
-	if args:IsSpellID(62269, 63490, 9251106, 9251143) then	-- Rune of Death - move away from it
+	if args:IsSpellID(61903, 63493) then		-- Fusion Punch
+		timerFusionPunchActive:Start(args.destName)
+	elseif args:IsSpellID(62269, 63490, 9251106, 9251143) then	-- Rune of Death - move away from it
 		if args:IsPlayer() then
 			specwarnRuneofDeath:Show()
 			specwarnRuneofDeath:Play("runaway")
@@ -289,7 +299,7 @@ function mod:UNIT_DIED(args)
 			timerStaticDisruptionCD:Start(20)
 		end
 		if runemasterAlive then
-			timerRuneofDeath:Start(35)
+			StartGreenRuneTimer(35, greenCount)
 			warnRuneofDeathIn10Sec:Cancel()
 			warnRuneofDeathIn10Sec:Schedule(25)
 		end
