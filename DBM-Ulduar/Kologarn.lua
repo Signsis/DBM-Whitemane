@@ -85,6 +85,15 @@ end
 
 local armAttackGap = {smash = 6, grip = 10, sweep = 12}
 
+local function timerNextEyebeamtimerbar(time)
+    timerNextEyebeam:Stop()
+    local timer = timerNextEyebeam:Start(time)
+    if timer then
+        timer:SetText("Focused Eyebeam CD")
+        timer:SetColor({r = 0.25, g = 0.55, b = 1})    -- niebieski kolor bara
+    end
+end
+
 -- Starts every arm attack that can come next at the known gap, and the one just used at the soonest it can come again
 local function armAttack(self, kind)
 	local gap = armAttackGap[kind]
@@ -118,7 +127,7 @@ function mod:OnCombatStart(delay)
 	timerNextSmash:Start(10-delay) -- first arm attack, one of smash, grip and shockwave
 	timerNextShockwave:Start(10-delay)
 	timerNextGrip:Start(10-delay)
-	timerNextEyebeam:Start(25-delay)
+	timerNextEyebeamtimerbar(25-delay)
 end
 
 local crunchDurations = {
@@ -255,7 +264,7 @@ function mod:CHAT_MSG_SAY(msg)
 	if not mod:IsInCombat() then return end
 	if type(msg) == "string" and msg:find("Focused Eyebeam on", 1, true) then
 		if self:AntiSpam(5, "eyebeam_say") then
-			timerNextEyebeam:Start()
+			timerNextEyebeamtimerbar(25)
 		end
 	end
 end
