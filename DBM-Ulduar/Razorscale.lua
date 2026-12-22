@@ -142,6 +142,7 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(emote)
 		timerTurret4:Stop()
 		timerGrounded:Stop()
 		timerFuseArmorCD:Start(15) -- REVIEW! variance? (25 man log review 2022/07/10) - 19
+		timerDeepBreathCooldown:Start()
 	end
 end
 
@@ -153,6 +154,7 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 			warnTurretsReady:Schedule(43)
 			timerTurret1:Start(23)
 			timerTurret2:Start(43)
+			timerDeepBreathCooldown:Cancel()
 		else
 			warnTurretsReadySoon:Schedule(93)
 			warnTurretsReady:Schedule(113)
@@ -160,6 +162,7 @@ function mod:CHAT_MSG_MONSTER_YELL(msg)
 			timerTurret2:Start()
 			timerTurret3:Start()
 			timerTurret4:Start()
+			timerDeepBreathCooldown:Cancel()
 		end
 	elseif msg == L.YellGround then
 		timerGrounded:Start()
