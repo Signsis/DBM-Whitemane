@@ -7,6 +7,10 @@ mod:RegisterCombat("yell", L.YellPull)
 --mod:RegisterKill("yell", L.YellKill) -- fires 24 seconds after fight ends, not accurate enough. Workaround it by using Self Stun UNIT_SPELLCAST_SUCCEEDED, which is fired when he turns friendly and fight is won.
 mod:SetWipeTime(20)
 
+mod:RegisterEvents(
+	"CHAT_MSG_MONSTER_YELL"
+)
+
 mod:RegisterEventsInCombat(
 	"SPELL_CAST_START 64584 64443",
 	"SPELL_CAST_SUCCESS 65108 64122 64598 62301",
@@ -45,6 +49,8 @@ local warned_star = {}
 local stars = {}
 local stars_hp = {}
 local star_num = 1
+local firstPull = true
+local lastPullBar = 0
 mod.vb.warned_preP2 = false
 mod.vb.collapsingStartCount = 0
 
@@ -128,6 +134,18 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(msg)
 end
 
 function mod:CHAT_MSG_MONSTER_YELL(msg)
+	if msg:find("Your actions are illogical", 1, true) then
+		if GetTime() - lastPullBar > 30 then
+			lastPullBar = GetTime()
+			if firstPull then
+				DBT:CreateBar(21.5, "Combat Start", "Interface\\Icons\\INV_Misc_PocketWatch_01")
+				firstPull = false
+			else
+				DBT:CreateBar(7.5, "Combat Start", "Interface\\Icons\\INV_Misc_PocketWatch_01")
+			end
+		end
+	end
+
 	if msg == L.FirstPull or msg:find(L.FirstPull) then -- Hacky workaround to the first pull since its different
 		timerNextCollapsingStar:Stop()
 		timerCDCosmicSmash:Stop()
