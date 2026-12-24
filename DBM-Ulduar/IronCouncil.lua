@@ -25,7 +25,6 @@ mod:SetBossHealthInfo(
 local enrageTimer				= mod:NewBerserkTimer(600)
 
 mod:AddRangeFrameOption(20, nil, true)
-local greenCount = 0
 
 -- Stormcaller Brundir
 -- High Voltage ... 63498
@@ -59,7 +58,7 @@ local specWarnRuneofShields		= mod:NewSpecialWarningDispel(62274, "MagicDispelle
 
 --local timerRuneofShields		= mod:NewBuffActiveTimer(15, 62274, nil, nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON)
 local timerRuneofShieldsCD		= mod:NewCDTimer(27, 62274, "Shield of Runes CD", nil, nil, 5, nil, DBM_COMMON_L.MAGIC_ICON, true) -- 27-34 s, first 20 s
-local timerRuneofDeath			= mod:NewCDTimer(30, 63490, "Rune of Death", nil, nil, 3, nil, nil, true)
+local timerRuneofDeath			= mod:NewCDTimer(30, 63490, nil, nil, nil, 3, nil, nil, true)
 local timerRuneofPowerCast		= mod:NewCastTimer(1.5, 61973, nil, nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON)  -- One log review (2022/07/05) - 60.0
 local timerRuneofPowerCD		= mod:NewCDTimer(30, 61973, "Rune of Power CD", nil, nil, 5, nil, DBM_COMMON_L.TANK_ICON, true)  -- One log review (2022/07/05) - 60.0
 local timerRuneofSummoning		= mod:NewCDTimer(20, 62273, nil, nil, nil, 1, nil, nil, true)
@@ -91,13 +90,6 @@ local runemasterAlive = true
 local brundirAlive = true
 local steelbreakerAlive = true
 
-local function StartGreenRuneTimer(time, count)
-    local timer = timerRuneofDeath:Start(time)
-    if timer then
-        timer:SetText("Rune of Death (|cffffffff" .. count .. "|r)")
-    end
-end
-
 local function ResetRange(self)
 	if self.Options.RangeFrame then
 		DBM.RangeCheck:DisableBossMode()
@@ -124,7 +116,6 @@ end
 
 function mod:OnCombatStart(delay)
 	enrageTimer:Start(-delay)
-	greenCount = 1
 	timerFusionPunchCD:Start(15-delay)
 	timerRuneofShieldsCD:Start(20-delay)
 	timerRuneofPowertimerbar(30-delay)
@@ -174,8 +165,7 @@ end
 function mod:SPELL_CAST_SUCCESS(args)
 	if args:IsSpellID(63490, 62269, 9251106, 9251143) then		-- Rune of Death
 		warnRuneofDeath:Show()
-		greenCount = greenCount + 1
-		StartGreenRuneTimer(30, greenCount)
+		timerRuneofDeath:Start(30)
 		warnRuneofDeathIn10Sec:Schedule(20)
 	elseif args:IsSpellID(61869, 63481) then	-- Overload
 		timerOverload:Start()
@@ -299,7 +289,7 @@ function mod:UNIT_DIED(args)
 			timerStaticDisruptionCD:Start(20)
 		end
 		if runemasterAlive then
-			StartGreenRuneTimer(35, greenCount)
+			timerRuneofDeath:Start(35)
 			warnRuneofDeathIn10Sec:Cancel()
 			warnRuneofDeathIn10Sec:Schedule(25)
 		end
