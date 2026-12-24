@@ -48,6 +48,10 @@ local timerGravityBomb				= mod:NewTargetTimer(9, 64234, nil, nil, nil, 3)
 mod:AddSetIconOption("SetIconOnLightBombTarget", 65121, true, true, {1})
 mod:AddSetIconOption("SetIconOnGravityBombTarget", 64234, true, true, {2})
 local XT002_YELL_PULL = "New toys? For me? I promise I won't break them this time!"
+local XT002_YELL_PULL_Espaniol = "Prometo no romperlos esta vez!"
+local XT002_YELL_PULL_Germany = "sie dieses Mal nicht zu zerbrechen!"
+local XT002_YELL_PULL_Spanish = "esta vez no los romper"
+local XT002_YELL_PULL_French = "je ne les casserai pas"
 
 -- Stage Two
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(2))
@@ -167,7 +171,7 @@ mod.SPELL_MISSED = mod.SPELL_DAMAGE
 
 function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if not msg then return end
-	if msg:find(XT002_YELL_PULL, 1, true) then
+	if msg:find(XT002_YELL_PULL, 1, true) or msg:find(XT002_YELL_PULL_Espaniol, 1, true) or msg:find(XT002_YELL_PULL_Germany) or msg:find(XT002_YELL_PULL_Spanish) or msg:find(XT002_YELL_PULL_French) then
 		self:SetStage(1)
 		tantrumCount = 1
 		enrageTimer:Start()
