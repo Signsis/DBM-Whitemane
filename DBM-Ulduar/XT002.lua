@@ -52,6 +52,9 @@ local XT002_YELL_PULL_Espaniol = "Prometo no romperlos esta vez!"
 local XT002_YELL_PULL_Germany = "sie dieses Mal nicht zu zerbrechen!"
 local XT002_YELL_PULL_Spanish = "esta vez no los romper"
 local XT002_YELL_PULL_French = "je ne les casserai pas"
+local XT002_YELL_PULL_Russia = "этот раз я их не поломаю"
+local XT002_YELL_PULL_Korean =  "이번엔 진짜로 안 망가뜨릴게"           -- języki do startu walki, OnCombatStart robi bari na inne bossy
+local XT002_YELL_PULL_Chinese = "吗？我保证这次不会把它们弄坏了"
 
 -- Stage Two
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(2))
@@ -88,7 +91,7 @@ function mod:SPELL_CAST_START(args)
 	end
 end
 
-function mod:YellGravity(msg)           -- Metoda wysy�aj�ca odliczanie na /say
+function mod:YellGravity(msg)           -- Metoda wysy aj ca odliczanie na /say
 	SendChatMessage(msg, "SAY")
 end
 
@@ -171,7 +174,7 @@ mod.SPELL_MISSED = mod.SPELL_DAMAGE
 
 function mod:CHAT_MSG_MONSTER_YELL(msg)
 	if not msg then return end
-	if msg:find(XT002_YELL_PULL, 1, true) or msg:find(XT002_YELL_PULL_Espaniol, 1, true) or msg:find(XT002_YELL_PULL_Germany) or msg:find(XT002_YELL_PULL_Spanish) or msg:find(XT002_YELL_PULL_French) then
+	if msg:find(XT002_YELL_PULL, 1, true) or msg:find(XT002_YELL_PULL_Espaniol, 1, true) or msg:find(XT002_YELL_PULL_Germany) or msg:find(XT002_YELL_PULL_Spanish) or msg:find(XT002_YELL_PULL_French) or msg:find(XT002_YELL_PULL_Russia) or msg:find(XT002_YELL_PULL_Korean) or msg:find(XT002_YELL_PULL_Chinese) then
 		self:SetStage(1)
 		tantrumCount = 1
 		enrageTimer:Start()
