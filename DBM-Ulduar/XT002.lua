@@ -7,10 +7,6 @@ mod:SetUsedIcons(1, 2)
 
 mod:RegisterCombat("combat")
 
-mod:RegisterEvents(
-	"CHAT_MSG_MONSTER_YELL"
-)
-
 mod:RegisterEventsInCombat(
 	"SPELL_CAST_START 62776 9251120",
 	"SPELL_AURA_APPLIED 62775 63018 65121 63024 64234 63849 9251133 9251160",
@@ -25,7 +21,6 @@ local timerAchieve					= mod:NewAchievementTimer(205, 2937)
 
 mod:AddRangeFrameOption(12, nil, true)
 mod:AddBoolOption("YellGravityBombCountdown", true, "announce", nil, nil, nil, 64234)    
-local tantrumCount = 0
 
 -- Stage One
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(1))
@@ -40,21 +35,13 @@ local yellGravityBomb				= mod:NewYell(64234)
 
 local timerTympanicTantrumCast		= mod:NewCastTimer(2, 62776)
 local timerTympanicTantrum			= mod:NewBuffActiveTimer(7, 62776, nil, nil, nil, 5, nil, DBM_COMMON_L.HEALER_ICON)
-local timerTympanicTantrumCD		= mod:NewCDTimer(60, 62776, "Tympanic Tantrum", nil, nil, 2, nil, DBM_COMMON_L.HEALER_ICON, true, 3) -- S3 FM Log review 2022/07/17 - " Tympanic Tantrum-62776-npc:33293 = pull:60.0/Stage 1/60.0, Stage 2/6.6, Stage 1/29.0, 35.9/64.9/71.5, 60.0, 60.0, 60.0, 60.1, 60.0", -- [1]
+local timerTympanicTantrumCD		= mod:NewCDTimer(60, 62776, nil, nil, nil, 2, nil, DBM_COMMON_L.HEALER_ICON, true, 3) -- S3 FM Log review 2022/07/17 - " Tympanic Tantrum-62776-npc:33293 = pull:60.0/Stage 1/60.0, Stage 2/6.6, Stage 1/29.0, 35.9/64.9/71.5, 60.0, 60.0, 60.0, 60.1, 60.0", -- [1]
 
 local timerLightBomb				= mod:NewTargetTimer(9, 65121, nil, nil, nil, 3)
 local timerGravityBomb				= mod:NewTargetTimer(9, 64234, nil, nil, nil, 3)
 
 mod:AddSetIconOption("SetIconOnLightBombTarget", 65121, true, true, {1})
 mod:AddSetIconOption("SetIconOnGravityBombTarget", 64234, true, true, {2})
-local XT002_YELL_PULL = "New toys? For me? I promise I won't break them this time!"
-local XT002_YELL_PULL_Espaniol = "Prometo no romperlos esta vez!"
-local XT002_YELL_PULL_Germany = "sie dieses Mal nicht zu zerbrechen!"
-local XT002_YELL_PULL_Spanish = "esta vez no los romper"
-local XT002_YELL_PULL_French = "je ne les casserai pas"
-local XT002_YELL_PULL_Russia = "этот раз я их не поломаю"
-local XT002_YELL_PULL_Korean =  "이번엔 진짜로 안 망가뜨릴게"           -- języki do startu walki, OnCombatStart robi bari na inne bossy
-local XT002_YELL_PULL_Chinese = "吗？我保证这次不会把它们弄坏了"
 
 -- Stage Two
 mod:AddTimerLine(DBM_CORE_L.SCENARIO_STAGE:format(2))
@@ -64,8 +51,26 @@ local timerHeart					= mod:NewCastTimer(30, 63849, nil, nil, nil, 6, nil, DBM_CO
 mod:AddTimerLine(DBM_COMMON_L.HEROIC_ICON..DBM_CORE_L.HARD_MODE)
 local specWarnConsumption			= mod:NewSpecialWarningGTFO(64206, nil, nil, nil, 1, 8)--Hard mode void zone dropped by Gravity Bomb
 
-function mod:OnCombatStart(delay)
+local XT002_SUBZONES = {
+	["Złomowisko"] = true,          -- POLSKA
+	["The Scrapyard"] = true,       -- Angielski ?
+	["Мусорная свалка"] = true,     -- Rosyjski
+	["Der Schrottplatz"] = true,    -- Niemiecki
+	["La Chatarrería"]   = true,    -- Hiszpański  i  Hiszpański MX
+	["La Ferraillerie"]   = true,   -- Francuski   
+	["고철 야적장"]   = true,        -- Koreański    
+	["废料场"]   = true,             -- Chiński
+}
 
+function mod:OnCombatStart(delay)
+	if not XT002_SUBZONES[GetSubZoneText()] then return end
+	self:SetStage(1)
+	enrageTimer:Start()
+	timerAchieve:Start()
+	timerTympanicTantrumCD:Start(60)
+	if self.Options.RangeFrame then
+		DBM.RangeCheck:Show(12)
+	end
 end
 
 function mod:OnCombatEnd()
@@ -74,20 +79,12 @@ function mod:OnCombatEnd()
 	end
 end
 
-local function StartTantrumTimer(time, count)
-    local timer = timerTympanicTantrumCD:Start(time)
-    if timer then
-        timer:SetText("Tympanic Tantrum (|cffffffff" .. count .. "|r)")
-    end
-end
-
 function mod:SPELL_CAST_START(args)
 	if args:IsSpellID(62776, 9251120) then					-- Tympanic Tantrum (aoe damage + daze)
-		tantrumCount = tantrumCount + 1
 		specWarnTympanicTantrum:Show()
 		specWarnTympanicTantrum:Play("aesoon")
 		timerTympanicTantrumCast:Start()
-		StartTantrumTimer(60, tantrumCount)
+		timerTympanicTantrumCD:Start(60)
 	end
 end
 
@@ -160,7 +157,7 @@ function mod:SPELL_AURA_REMOVED(args)
 	elseif args.spellId == 63849 then	-- Exposed Heart
 		self:SetStage(1)
 		timerHeart:Stop()
-		StartTantrumTimer(64, tantrumCount)
+		timerTympanicTantrumCD:Start(64)
 	end
 end
 
@@ -171,20 +168,6 @@ function mod:SPELL_DAMAGE(_, _, _, destGUID, _, _, spellId)
 	end
 end
 mod.SPELL_MISSED = mod.SPELL_DAMAGE
-
-function mod:CHAT_MSG_MONSTER_YELL(msg)
-	if not msg then return end
-	if msg:find(XT002_YELL_PULL, 1, true) or msg:find(XT002_YELL_PULL_Espaniol, 1, true) or msg:find(XT002_YELL_PULL_Germany) or msg:find(XT002_YELL_PULL_Spanish) or msg:find(XT002_YELL_PULL_French) or msg:find(XT002_YELL_PULL_Russia) or msg:find(XT002_YELL_PULL_Korean) or msg:find(XT002_YELL_PULL_Chinese) then
-		self:SetStage(1)
-		tantrumCount = 1
-		enrageTimer:Start()
-		timerAchieve:Start()
-		StartTantrumTimer(60, tantrumCount)
-		if self.Options.RangeFrame then
-			DBM.RangeCheck:Show(12)
-		end
-	end
-end
 
 if RaidBossEmoteFrame then
     local originalOnEvent = RaidBossEmoteFrame:GetScript("OnEvent")
