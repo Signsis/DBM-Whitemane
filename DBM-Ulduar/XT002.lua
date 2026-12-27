@@ -62,6 +62,22 @@ local XT002_SUBZONES = {
 	["废料场"]   = true,             -- Chiński
 }
 
+local function timerLightBombbar(destName)
+    timerLightBomb:Stop(destName)
+    local timer = timerLightBomb:Start(destName)
+    if timer then
+        timer:SetColor({r = 0.98, g = 0.90, b = 0.65})
+    end
+end
+
+local function timerGravityBombbar(destName)
+    timerGravityBomb:Stop(destName)
+    local timer = timerGravityBomb:Start(destName)
+    if timer then
+        timer:SetColor({r = 0.35, g = 0.65, b = 0.95})
+    end
+end
+
 function mod:OnCombatStart(delay)
 	if not XT002_SUBZONES[GetSubZoneText()] then return end
 	self:SetStage(1)
@@ -110,7 +126,7 @@ function mod:SPELL_AURA_APPLIED(args)
 			self:SetIcon(args.destName, 1)
 		end
 		warnLightBomb:Show(args.destName)
-		timerLightBomb:Start(args.destName)
+		timerLightBombbar(args.destName)
 	elseif args:IsSpellID(63024, 64234, 9251133, 9251160) then		-- Gravity Bomb
 		if args:IsPlayer() then
 			specWarnGravityBomb:Show()
@@ -132,7 +148,7 @@ function mod:SPELL_AURA_APPLIED(args)
 			self:SetIcon(args.destName, 2)
 		end
 		warnGravityBomb:Show(args.destName)
-		timerGravityBomb:Start(args.destName)
+		timerGravityBombbar(args.destName)
 	elseif spellId == 63849 then	-- Exposed Heart
 		self:SetStage(2)
 		timerTympanicTantrumCD:Stop()
