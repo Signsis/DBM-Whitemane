@@ -13,7 +13,9 @@ mod:RegisterEventsInCombat(
 	"SPELL_AURA_APPLIED 62662",
 	"SPELL_AURA_REMOVED 62662",
 	"SPELL_CAST_SUCCESS 62660 63276 63364",
-	"CHAT_MSG_RAID_BOSS_EMOTE"
+	"CHAT_MSG_RAID_BOSS_EMOTE",
+	"UNIT_SPELLCAST_INTERRUPTED boss1",
+	"UNIT_SPELLCAST_STOP boss1"
 )
 
 local warnShadowCrash			= mod:NewTargetAnnounce(62660, 4)
@@ -201,5 +203,17 @@ function mod:CHAT_MSG_RAID_BOSS_EMOTE(emote)
 		if self.vb.vaporsCount < 6 then
 			StartVaporsTimer(30, self.vb.vaporsCount + 1)
 		end
+	end
+end
+
+function mod:UNIT_SPELLCAST_INTERRUPTED(uId, spellName, _, _, spellId)     -- przerwanie casta w barze Cancel() Searing Flames
+	if spellId == 62661 or spellName == "Searing Flames" then
+		timerSearingFlamesCast:Cancel()
+	end
+end
+
+function mod:UNIT_SPELLCAST_STOP(uId, spellName, _, _, spellId)            -- to dla pewnoœci
+	if spellId == 62661 or spellName == "Searing Flames" then
+		timerSearingFlamesCast:Cancel()
 	end
 end
